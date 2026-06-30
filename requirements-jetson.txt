@@ -1,0 +1,13 @@
+# AeroNusa - NVIDIA Jetson Nano companion (on the drone).
+# Target: JetPack 4.6.6 / Ubuntu 18.04 / Python 3.6 / CUDA 10.2 / 4 GB RAM.
+#
+# IMPORTANT: OpenCV is NOT pip-installed here. On the Nano it is built from
+# source WITH CUDA + contrib (see docs/aeronusa-temuan-setup.md, env 2). The
+# system OpenCV is 4.1.1, which already has the old ArUco API we target.
+#
+#   pip3 install -r requirements-jetson.txt
+
+pymavlink            # MAVLink + ArduCopter control (GUIDED)
+pyserial             # UART transport for MAVLink (TELEM2) and RPLIDAR USB
+numpy==1.19.4        # last numpy that builds cleanly on Python 3.6
+pyrplidar            # RPLIDAR A2 360 deg scan (corridor centering), no ROS

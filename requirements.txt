@@ -1,0 +1,19 @@
+# AeroNusa - dev laptop (sim + CV development) dependencies.
+# Install in a venv:  python3 -m venv .venv && source .venv/bin/activate
+#                     pip install -r requirements.txt
+#
+# Jetson Nano uses a DIFFERENT, pinned set - see requirements-jetson.txt.
+
+pymavlink>=2.4.37        # MAVLink + ArduCopter control (GUIDED)
+pyserial>=3.5            # serial transport for MAVLink (and RPLIDAR later)
+numpy>=1.21,<2.0        # math / CV arrays; <2.0 so opencv 4.6 (built vs numpy 1.x) imports
+
+# Pinned so the ArUco API matches the Jetson's OpenCV 4.1.1 (old API:
+# Dictionary_get + detectMarkers). DO NOT bump past 4.6 - 4.7+ changes the API.
+opencv-contrib-python==4.6.0.66
+
+# Dev-only: offline plotting of flight logs (not needed on the Jetson).
+matplotlib>=3.3
+
+# Dev-only: test suite (laptop; not deployed to the Jetson).
+pytest>=7.0
