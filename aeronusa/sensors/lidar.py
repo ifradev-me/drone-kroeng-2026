@@ -69,16 +69,24 @@ def corridor_error(scan, left_deg, right_deg, half_width_deg, max_wall_m=2.0,
     return (True, (right - left) / 2.0, left, right)
 
 
+import threading
+
 class RPLidar(object):
     """Minimal pyrplidar wrapper. pyrplidar is imported lazily so importing this
     module never requires it (only start() does, on the Jetson)."""
 
-    def __init__(self, port, baudrate=115200, motor_pwm=500):
+    def __init__(self, port, baudrate=115200, motor_pwm=500, scan_timeout_s=0.2):
         self.port = port
         self.baudrate = baudrate
         self.motor_pwm = motor_pwm
+        self._scan_timeout_s = scan_timeout_s
         self._lidar = None
         self._iter = None
+        
+        self._latest_scan = None
+        self._lock = threading.Lock()
+        self._thread = None
+        self._running = False
 
     def start(self):
         from pyrplidar import PyRPlidar  # lazy: Jetson-only dependency
@@ -88,25 +96,56 @@ class RPLidar(object):
         time.sleep(2)  # let the motor spin up
         # start_scan_express(mode) returns a generator factory; call it once.
         self._iter = self._lidar.start_scan_express(4)()
+        
+        self._running = True
+        self._thread = threading.Thread(target=self._scan_loop, daemon=True)
+        self._thread.start()
 
-    def get_scan(self):
-        """Collect one ~360 revolution as [(angle_deg, distance_mm), ...].
-
-        Boundaries are detected with each measurement's start_flag. The exact
-        pyrplidar measurement attribute names can vary by version - adjust here
-        if needed (this is the only version-specific glue).
-        """
+    def _scan_loop(self):
+        """Background: continuously read scans, store latest."""
+        while self._running:
+            scan = self._read_one_scan()
+            if scan:
+                with self._lock:
+                    self._latest_scan = scan
+                    
+    def _read_one_scan(self):
+        """One revolution with wall-clock timeout."""
+        if not self._iter:
+            return None
         scan = []
-        for meas in self._iter:
-            scan.append((meas.angle, meas.distance))
-            if getattr(meas, "start_flag", False) and len(scan) > 1:
-                break
+        deadline = time.time() + self._scan_timeout_s
+        # Warning: iterating self._iter is a blocking call internally to pyrplidar. 
+        # If the serial port hangs completely, it might still block. But if it's 
+        # just dropping start_flags, this timeout saves it.
+        try:
+            for meas in self._iter:
+                if time.time() > deadline:
+                    break  # timeout -> return partial
+                scan.append((meas.angle, meas.distance))
+                if getattr(meas, "start_flag", False) and len(scan) > 1:
+                    break
+        except Exception:
+            return scan # Return what we have on error
         return scan
 
+    def get_latest_scan(self):
+        """Non-blocking: return latest complete scan, or None."""
+        with self._lock:
+            return list(self._latest_scan) if self._latest_scan else None
+
     def stop(self):
+        self._running = False
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
+            self._thread = None
+            
         if self._lidar is not None:
-            self._lidar.stop()
-            self._lidar.set_motor_pwm(0)
-            self._lidar.disconnect()
+            try:
+                self._lidar.stop()
+                self._lidar.set_motor_pwm(0)
+                self._lidar.disconnect()
+            except Exception:
+                pass
             self._lidar = None
             self._iter = None

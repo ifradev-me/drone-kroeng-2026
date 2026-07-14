@@ -17,7 +17,7 @@ the drone strafes/climbs the wrong way.
 import time
 
 from aeronusa.control.pid import PID
-from aeronusa.mission.base import Mission, register
+from aeronusa.mission.base import Mission, register, ensure_airborne, open_camera_bg
 from aeronusa.sensors.camera import Camera
 from aeronusa.util.applog import get_logger
 from aeronusa.util.rate import Rate
@@ -35,18 +35,43 @@ class GateApproachMission(Mission):
         return ["dt", "found", "ex", "ey", "dist_m", "area_frac",
                 "vx_cmd", "vy_cmd", "vz_cmd", "phase"]
 
-    def execute(self, vehicle, logger, settings, stop_event):
+    def run(self, vehicle, logger, settings, stop_event):
+        """Override: open front camera via open_camera_bg() before takeoff."""
         cam = Camera(source=settings.FRONT_CAM_SOURCE, csi=False,
                      width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT)
-        try:
-            cam.open()
-        except IOError as exc:
-            log.error("front camera failed to open: %s", exc)
+        if not open_camera_bg(vehicle, cam, settings, stop_event, log):
             return False
+        log.info("camera ready; arming and taking off")
+        try:
+            owns_flight = settings.ALIGN_DO_TAKEOFF
+            if not ensure_airborne(vehicle, settings, stop_event, owns_flight):
+                log.warning("%s: did not reach altitude; aborting", self.name)
+                vehicle.land()
+                return False
+            ok = self.execute(vehicle, logger, settings, stop_event, cam=cam)
+            if not self.LANDS_WHEN_DONE:
+                vehicle.land()
+            return ok
+        finally:
+            cam.release()
+
+    def execute(self, vehicle, logger, settings, stop_event, cam=None):
+        if cam is None:
+            cam = Camera(source=settings.FRONT_CAM_SOURCE, csi=False,
+                         width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT)
+            try:
+                cam.open()
+            except IOError as exc:
+                log.error("front camera failed to open: %s", exc)
+                return False
+            owned = True
+        else:
+            owned = False
         try:
             return self._approach(vehicle, cam, logger, settings, stop_event)
         finally:
-            cam.release()
+            if owned:
+                cam.release()
 
     def _approach(self, vehicle, cam, logger, settings, stop_event):
         color = HSVColor(settings.HSV_ORANGE)

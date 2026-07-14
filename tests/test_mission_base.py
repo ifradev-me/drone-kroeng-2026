@@ -69,3 +69,31 @@ def test_ensure_airborne_not_reached():
     stop = threading.Event()
     stop.set()
     assert ensure_airborne(v, settings, stop, True) is False
+
+def test_mission_run_lands_on_failure():
+    from aeronusa.mission.base import Mission
+    class FailingMission(Mission):
+        LANDS_WHEN_DONE = False
+        def execute(self, vehicle, logger, settings, stop_event):
+            return False # simulate failure
+
+    v = _FakeVehicle(settings.TARGET_ALTITUDE_M)
+    m = FailingMission()
+    
+    # Even if ALIGN_DO_TAKEOFF is False, failure should result in a land() call
+    settings.ALIGN_DO_TAKEOFF = False
+    
+    # Monkey-patch land to track it
+    land_called = False
+    def mock_land():
+        nonlocal land_called
+        land_called = True
+    v.land = mock_land
+    
+    # We fake ensure_airborne by overriding mode
+    v.mode = "GUIDED"
+    
+    result = m.run(v, None, settings, threading.Event())
+    
+    assert result is False
+    assert land_called is True

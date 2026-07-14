@@ -64,6 +64,14 @@ class ArucoDetector(object):
                 return marker
         return None
 
+    def estimate_pose(self, frame, marker_id, marker_length_m, camera_matrix):
+        """Return (rvec, tvec, distance_m) for a specific marker, or None."""
+        from aeronusa.vision.geometry import solve_square_pose
+        marker = self.find(frame, marker_id)
+        if marker is None:
+            return None
+        return solve_square_pose(marker.corners, marker_length_m, camera_matrix)
+
     def draw(self, marker_id, side_px=200, border_px=None):
         """Render a marker image WITH a white quiet-zone border (for printing
         test targets). The quiet zone is mandatory: without surrounding white

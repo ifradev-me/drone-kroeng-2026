@@ -41,6 +41,8 @@ Sources: [`CLAUDE.md`](../CLAUDE.md) (hard rules + board gotchas),
 ### Mandatory safety (mission.md §6 — enforced)
 - [ ] **Emergency Stop** button, visible.
 - [ ] **Emergency Landing System**: auto vertical land on lost-link > 15 s.
+      - FC parameters: `FS_GCS_ENABLE=2` and `FS_GCS_TIMEOUT=15`
+      - Companion watchdog is active in code as a backstop.
 - [ ] **Navigation lights** red + green.
 - [ ] Collision-avoidance sensor present (the RPLIDAR can serve this).
 - [ ] TOW < 25 kg; stable with ≥100 g payload.
@@ -95,6 +97,7 @@ target. If it's backwards, flip the matching flag and re-check:
 - [ ] Hand on the RC — be ready to take manual control / hit E-stop.
 - [ ] Watch the console log for stage transitions and "FAILED" stages.
 - [ ] Ctrl+C is a safe stop (sets the stop flag → mission lands).
+- [ ] **Note:** Any mission phase failure/timeout will now trigger an auto-LAND, regardless of who commanded the takeoff.
 
 ---
 

@@ -11,7 +11,7 @@ from aeronusa.vision.color import HSVColor
 from aeronusa.vision.geometry import (camera_matrix_from_fov, centering_error,
                                       solve_square_pose)
 from aeronusa.vision.aruco import ArucoDetector, ArucoMarker
-from aeronusa.vision.gate import GateDetection, GateDetector
+from aeronusa.vision.gate import GateDetection, GateDetector, GateTypeTracker
 from aeronusa.vision.line import LineDetection, LineDetector
 from aeronusa.vision.target import TargetDetection, TargetDetector
 
@@ -19,7 +19,7 @@ __all__ = [
     "HSVColor",
     "camera_matrix_from_fov", "centering_error", "solve_square_pose",
     "ArucoDetector", "ArucoMarker",
-    "GateDetector", "GateDetection",
+    "GateDetector", "GateDetection", "GateTypeTracker",
     "LineDetector", "LineDetection",
     "TargetDetector", "TargetDetection",
 ]

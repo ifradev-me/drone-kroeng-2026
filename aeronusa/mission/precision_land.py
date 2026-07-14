@@ -9,7 +9,7 @@ final touchdown + disarm. Reuses the shared bottom-cam centering helper.
 import time
 
 from aeronusa.control.pid import PID
-from aeronusa.mission.base import Mission, register
+from aeronusa.mission.base import Mission, register, ensure_airborne, open_camera_bg
 from aeronusa.mission.centering import velocity_from_error
 from aeronusa.sensors.camera import Camera
 from aeronusa.util.applog import get_logger
@@ -35,18 +35,42 @@ class PrecisionLandMission(Mission):
         return ["dt", "found", "ex", "ey", "alt", "vx_cmd", "vy_cmd", "vz_cmd",
                 "phase"]
 
-    def execute(self, vehicle, logger, settings, stop_event):
-        detector = TargetDetector(HSVColor(_pad_hsv(settings)),
-                                  min_area_frac=settings.TARGET_MIN_AREA_FRAC)
+    def run(self, vehicle, logger, settings, stop_event):
+        """Override: open bottom camera via open_camera_bg() before takeoff."""
         cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
                      csi=settings.BOTTOM_CAM_CSI,
                      width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
                      fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
-        try:
-            cam.open()
-        except IOError as exc:
-            log.error("bottom camera failed to open: %s", exc)
+        if not open_camera_bg(vehicle, cam, settings, stop_event, log):
             return False
+        log.info("camera ready; arming and taking off")
+        try:
+            owns_flight = settings.ALIGN_DO_TAKEOFF
+            if not ensure_airborne(vehicle, settings, stop_event, owns_flight):
+                log.warning("%s: did not reach altitude; aborting", self.name)
+                vehicle.land()
+                return False
+            return self.execute(vehicle, logger, settings, stop_event, cam=cam)
+            # Note: LANDS_WHEN_DONE=True, so execute() handles the final land.
+        finally:
+            cam.release()
+
+    def execute(self, vehicle, logger, settings, stop_event, cam=None):
+        detector = TargetDetector(HSVColor(_pad_hsv(settings)),
+                                  min_area_frac=settings.TARGET_MIN_AREA_FRAC)
+        if cam is None:
+            cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
+                         csi=settings.BOTTOM_CAM_CSI,
+                         width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
+                         fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
+            try:
+                cam.open()
+            except IOError as exc:
+                log.error("bottom camera failed to open: %s", exc)
+                return False
+            owned = True
+        else:
+            owned = False
         try:
             reached = self._descend_on_pad(vehicle, cam, detector, logger,
                                            settings, stop_event)
@@ -54,7 +78,8 @@ class PrecisionLandMission(Mission):
             vehicle.land()
             return reached
         finally:
-            cam.release()
+            if owned:
+                cam.release()
 
     def _descend_on_pad(self, vehicle, cam, detector, logger, settings,
                         stop_event):

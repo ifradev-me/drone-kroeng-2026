@@ -77,3 +77,53 @@ class GateDetector(object):
         in the field; if unreliable, switch to the YOLO classifier (Blok 2).
         """
         return _TYPE_BY_COUNT.get(len(self.detect_all(frame)), "unknown")
+
+
+class GateTypeTracker(object):
+    """Temporal smoothing for gate-type classification (Finding #10 fix).
+
+    Requires ``min_consecutive`` frames with the same classification before
+    committing to a type. This guards against single-frame misclassifications
+    caused by shadows, partial occlusion, or contour fragmentation.
+
+    Usage::
+
+        tracker = GateTypeTracker(min_consecutive=5)
+        for frame in camera_stream:
+            raw = gate_detector.classify_type(frame)
+            stable = tracker.update(raw)
+            # stable is the last committed type (or 'unknown')
+    """
+
+    def __init__(self, min_consecutive=5):
+        self.min_consecutive = min_consecutive
+        self._streak_type = None
+        self._streak_count = 0
+        self._committed = "unknown"
+
+    def update(self, raw_type):
+        """Feed a per-frame raw classification; return the stable type.
+
+        Returns the committed (stable) type. Only changes when ``raw_type``
+        matches for ``min_consecutive`` frames in a row.
+        """
+        if raw_type == self._streak_type:
+            self._streak_count += 1
+        else:
+            self._streak_type = raw_type
+            self._streak_count = 1
+
+        if self._streak_count >= self.min_consecutive:
+            self._committed = self._streak_type
+        return self._committed
+
+    def reset(self):
+        """Clear the streak and committed type."""
+        self._streak_type = None
+        self._streak_count = 0
+        self._committed = "unknown"
+
+    @property
+    def committed(self):
+        """The current stable gate type."""
+        return self._committed

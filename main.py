@@ -23,6 +23,7 @@ from aeronusa.control.vehicle import Vehicle
 from aeronusa.mission import available_missions, get_mission
 from aeronusa.util.applog import setup_logging
 from aeronusa.util.flight_logger import FlightLogger
+from aeronusa.control.watchdog import HeartbeatWatchdog
 
 
 def parse_args():
@@ -91,6 +92,10 @@ def main():
         logger = FlightLogger(log_path, mission.columns())
         applog.info("logging to %s", log_path)
 
+        watchdog = HeartbeatWatchdog(vehicle,
+                                       timeout_s=settings.ELS_WATCHDOG_TIMEOUT_S)
+        watchdog.start()
+
         mission.run(vehicle, logger, settings, stop_event)
         applog.info("mission finished")
     except Exception:
@@ -101,6 +106,8 @@ def main():
             applog.error("failed to command LAND during abort")
         raise
     finally:
+        if 'watchdog' in locals():
+            watchdog.stop()
         if logger is not None:
             logger.close()
         vehicle.close()

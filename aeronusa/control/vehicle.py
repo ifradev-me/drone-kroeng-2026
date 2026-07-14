@@ -34,6 +34,7 @@ class Vehicle(object):
         self.target_component = target_component
         self.master = None
         self._messages = {}  # message type name -> latest message
+        self._last_heartbeat_time = None
 
     # --- connection --------------------------------------------------------
     def connect(self, timeout=30):
@@ -50,6 +51,7 @@ class Vehicle(object):
         # Adopt the system/component we actually heard from.
         self.target_system = self.master.target_system
         self.target_component = self.master.target_component
+        self._last_heartbeat_time = time.time()
         return hb
 
     def close(self):
@@ -67,7 +69,10 @@ class Vehicle(object):
             msg = self.master.recv_match(blocking=False)
             if msg is None:
                 break
-            self._messages[msg.get_type()] = msg
+            msg_type = msg.get_type()
+            self._messages[msg_type] = msg
+            if msg_type == "HEARTBEAT":
+                self._last_heartbeat_time = time.time()
 
     def get_message(self, name):
         """Latest cached message of a given type, or None."""
@@ -93,6 +98,19 @@ class Vehicle(object):
 
     def is_armed(self):
         return bool(self.master.motors_armed())
+
+    def heartbeat_age(self):
+        """Seconds since last heartbeat, or None if never connected."""
+        if self._last_heartbeat_time is None:
+            return None
+        return time.time() - self._last_heartbeat_time
+
+    def is_link_stale(self, timeout_s=15.0):
+        """True if the heartbeat is older than timeout_s."""
+        age = self.heartbeat_age()
+        if age is None:
+            return False  # hasn't connected yet, don't trigger failsafe
+        return age > timeout_s
 
     # --- mode / arming -----------------------------------------------------
     def set_mode(self, mode_name, timeout=10):
@@ -164,18 +182,7 @@ class Vehicle(object):
             0, 0, 0,        # acceleration (ignored)
             0, yaw_rate)    # yaw (ignored), yaw_rate
 
-    def send_velocity_ned(self, vn, ve, vd, yaw_rate=None):
-        """Velocity setpoint in earth NED frame (north, east, down), m/s."""
-        mask, yaw_rate = self._vel_mask(yaw_rate)
-        self.master.mav.set_position_target_local_ned_send(
-            0,
-            self.target_system, self.target_component,
-            mavutil.mavlink.MAV_FRAME_LOCAL_NED,
-            mask,
-            0, 0, 0,
-            vn, ve, vd,
-            0, 0, 0,
-            0, yaw_rate)
+
 
     @staticmethod
     def _vel_mask(yaw_rate):

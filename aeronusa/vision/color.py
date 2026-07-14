@@ -27,8 +27,13 @@ class HSVColor(object):
             self.ranges.append((np.array(lo, dtype=np.uint8),
                                 np.array(hi, dtype=np.uint8)))
 
-    def mask(self, bgr, blur=5, open_ksize=3, close_ksize=5):
+    def mask(self, bgr, blur=None, open_ksize=None, close_ksize=None):
         """Binary mask (255 = target color). blur/open/close clean up noise."""
+        from aeronusa import settings
+        blur = blur if blur is not None else getattr(settings, 'COLOR_BLUR_KSIZE', 5)
+        open_ksize = open_ksize if open_ksize is not None else getattr(settings, 'COLOR_MORPH_OPEN_KSIZE', 3)
+        close_ksize = close_ksize if close_ksize is not None else getattr(settings, 'COLOR_MORPH_CLOSE_KSIZE', 5)
+
         img = bgr
         if blur and blur >= 3:
             img = cv2.GaussianBlur(bgr, (blur, blur), 0)

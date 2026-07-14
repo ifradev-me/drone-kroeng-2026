@@ -42,3 +42,47 @@ def test_corridor_off_left_moves_right():
 def test_corridor_no_walls_not_found():
     found, _, _, _ = corridor_error(_scan(3000, 3000), 270, 90, 20, 2.0)
     assert not found                  # beyond max_wall -> camera should lead
+
+
+def test_rplidar_timeout():
+    import time
+    from aeronusa.sensors.lidar import RPLidar
+    
+    class FakeMeas:
+        angle = 0
+        distance = 0
+        start_flag = False
+        
+    def missing_flags_gen():
+        while True:
+            yield FakeMeas()
+            time.sleep(0.01) # Simulate slow measurements without start_flag
+    
+    lidar = RPLidar("dummy", scan_timeout_s=0.1)
+    lidar._iter = missing_flags_gen()
+    
+    start_time = time.time()
+    scan = lidar._read_one_scan()
+    elapsed = time.time() - start_time
+    
+    # Should return early due to timeout
+    assert elapsed < 0.2
+    assert len(scan) > 1 # Got some measurements before timeout, but not start_flag
+
+def test_rplidar_thread_no_leak():
+    import threading
+    from aeronusa.sensors.lidar import RPLidar
+    
+    lidar = RPLidar("dummy")
+    # Don't start real hardware, just spoof enough to test thread
+    lidar._iter = [] 
+    lidar._running = True
+    
+    start_threads = threading.active_count()
+    lidar._thread = threading.Thread(target=lidar._scan_loop, daemon=True)
+    lidar._thread.start()
+    
+    assert threading.active_count() == start_threads + 1
+    
+    lidar.stop()
+    assert threading.active_count() == start_threads

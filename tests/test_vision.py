@@ -80,3 +80,107 @@ def test_line_black_vertical_and_tilt():
     cv2.line(img2, (320, 479), (430, 0), BLACK, 30)   # top leans right
     res2 = ld.detect(img2)
     assert res2.found and res2.angle_rad > 0.05
+
+
+# ---------------------------------------------------------------------------
+# Degraded-input tests (Finding #9 fix): noise, blur, brightness shift
+# ---------------------------------------------------------------------------
+
+def _add_gaussian_noise(img, sigma=15):
+    """Add Gaussian noise to simulate sensor noise."""
+    noise = np.random.normal(0, sigma, img.shape).astype(np.int16)
+    noisy = np.clip(img.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+    return noisy
+
+
+def _shift_brightness(img, delta=30):
+    """Shift V channel in HSV to simulate lighting change."""
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV).astype(np.int16)
+    hsv[:, :, 2] = np.clip(hsv[:, :, 2] + delta, 0, 255)
+    return cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+
+
+def _blur(img, ksize=7):
+    return cv2.GaussianBlur(img, (ksize, ksize), 0)
+
+
+def test_gate_detect_with_noise():
+    """Gate detection should survive moderate Gaussian noise."""
+    gate = GateDetector(HSVColor(settings.HSV_ORANGE), min_area_frac=0.01,
+                        opening_m=1.5,
+                        camera_matrix=camera_matrix_from_fov(640, 480, 60.0))
+    img = _canvas()
+    cv2.rectangle(img, (220, 140), (420, 340), ORANGE, -1)
+    noisy = _add_gaussian_noise(img, sigma=20)
+    det = gate.detect(noisy)
+    assert det is not None
+    assert abs(det.offset[0]) < 0.10 and abs(det.offset[1]) < 0.10
+
+
+def test_gate_detect_with_blur():
+    """Gate detection should survive moderate blur (simulating motion)."""
+    gate = GateDetector(HSVColor(settings.HSV_ORANGE), min_area_frac=0.01)
+    img = _canvas()
+    cv2.rectangle(img, (220, 140), (420, 340), ORANGE, -1)
+    blurred = _blur(img, ksize=9)
+    det = gate.detect(blurred)
+    assert det is not None
+
+
+def test_gate_detect_with_brightness_shift():
+    """Gate detection should survive a moderate brightness shift."""
+    gate = GateDetector(HSVColor(settings.HSV_ORANGE), min_area_frac=0.01)
+    img = _canvas()
+    cv2.rectangle(img, (220, 140), (420, 340), ORANGE, -1)
+    bright = _shift_brightness(img, delta=40)
+    det = gate.detect(bright)
+    assert det is not None
+
+
+def test_target_red_with_noise():
+    """Red target detection should survive noise."""
+    img = _canvas()
+    cv2.circle(img, (500, 360), 60, RED, -1)
+    noisy = _add_gaussian_noise(img, sigma=20)
+    t = TargetDetector(HSVColor(settings.HSV_RED), min_area_frac=0.005).detect(noisy)
+    assert t.found
+
+
+def test_line_black_with_noise_and_blur():
+    """Black line detection should survive combined noise + blur."""
+    ld = LineDetector(HSVColor(settings.HSV_BLACK), min_pixels=200)
+    img = _canvas()
+    cv2.rectangle(img, (300, 0), (340, 479), BLACK, -1)
+    degraded = _blur(_add_gaussian_noise(img, sigma=15), ksize=5)
+    res = ld.detect(degraded)
+    assert res.found and abs(res.offset[0]) < 0.10
+
+
+# ---------------------------------------------------------------------------
+# GateTypeTracker test (Finding #10 fix)
+# ---------------------------------------------------------------------------
+
+def test_gate_type_tracker_requires_consistency():
+    """Tracker should not commit until min_consecutive matching frames."""
+    from aeronusa.vision.gate import GateTypeTracker
+
+    tracker = GateTypeTracker(min_consecutive=3)
+
+    # Feed 2x "double" — not enough yet
+    assert tracker.update("double") == "unknown"
+    assert tracker.update("double") == "unknown"
+
+    # 3rd consecutive "double" — commits
+    assert tracker.update("double") == "double"
+
+    # A single "single" interruption should NOT change committed
+    assert tracker.update("single") == "double"
+
+    # But 3 consecutive "single" should flip
+    assert tracker.update("single") == "double"  # 2nd
+    assert tracker.update("single") == "single"  # 3rd — commits
+
+    # Reset clears
+    tracker.reset()
+    assert tracker.committed == "unknown"
+

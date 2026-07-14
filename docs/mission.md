@@ -55,11 +55,11 @@ Source: **official KRTI 2026 Panduan, §3.3 (Divisi VTOL)**. This is authoritati
 | **1** | Start Zone → WP1 | **MANUAL** | Take off, fly through **Gate 1 & Gate 2** | Land/pass over **WP1**, OR part of vehicle has entered the Double Gate | 10 | manual pilot; bottom cam confirms WP1 ArUco | Start Zone |
 | **— transition —** | at WP1 | manual→auto | May **land**; team may **touch** the vehicle for adjustments and switch to **AUTONOMOUS** | — | — | — | — |
 | **2** | WP1 → WP2 (Drop Point) | **AUTO** | Through **Double Gate** (1 m corridor) → **drop First Aid Kit into Red Box** | Reach WP2 area (15) **+ in box (25)** *or* dropped at WP2 but missed box (10). Max 40 | **40** | front cam (gate), lidar (centering), bottom cam (WP2 ArUco + Red Box), servo release | WP1 |
-| **3** | WP2 → WP4¹ | **AUTO** | Through **Triple Gate** (2 m serial corridor) | Pass corridor fully, reach WP4¹ | 20 | front cam (gate), lidar (centering) | WP2 |
-| **4** | WP4 → WP5¹ | **AUTO** | Detect & **follow dashed black line** | Reach/stop precisely at WP5¹ | 15 | bottom cam (line + WP ArUco) | **WP2** ² |
-| **5** | WP5 → Final Landing Pad | **AUTO** | Pass final **Single Gate** → **precision land** | Land stably on the pad | 15 | front cam (gate), bottom cam (pad color), rangefinder (descent) | WP4 |
+| **3** | WP2 → WP3 | **AUTO** | Through **Triple Gate** (2 m serial corridor) | Pass corridor fully, reach WP3 | 20 | front cam (gate), lidar (centering) | WP2 |
+| **4** | WP3 → WP4 | **AUTO** | Detect & **follow dashed black line** | Reach/stop precisely at WP4 | 15 | bottom cam (line + WP ArUco) | **WP2** ¹ |
+| **5** | WP4 → Final Landing Pad | **AUTO** | Pass final **Single Gate** → **precision land** | Land stably on the pad | 15 | front cam (gate), bottom cam (pad color), rangefinder (descent) | WP3 |
 
-**Total: 100.** ¹ Waypoint number disputed in the rulebook — see §6. ² Per the official retry table, failing Misi 4 restarts at **WP2**, not WP4.
+**Total: 100.** ¹ Per the official retry table, failing Misi 4 restarts at **WP2**, not WP3.
 
 **Payload rule:** a dropped package **cannot be retrieved** during the match (except: on a Misi-3 retry the Red Box may be temporarily moved to clear takeoff room).
 
@@ -98,14 +98,18 @@ Regional (Misi 1–3) caps at **70**.
 
 ## 7. ⚠️ Rulebook inconsistencies — confirm with organizers
 
-These are genuine contradictions inside the official Panduan. They affect the state machine, so resolve before hardcoding the waypoint sequence:
+These are genuine contradictions inside the official Panduan. They affect the state machine, so resolve before hardcoding the waypoint sequence.
 
-1. **Waypoint numbering (Misi 3–4).** Narrative §3.3.4 says Misi 3 = WP2→**WP4**, Misi 4 = WP4→**WP5**. But the scoring table §3.3.8 says Misi 3 ends at **WP3**, Misi 4 = **WP3→WP4** (no line mentioned). The waypoint labels don't line up between the two sections.
-2. **Misi 2 scoring math.** Table lists "15 reach + 25 in-box + 10 at-WP2" = 50, but the column max is **40**. Most likely 15 + (25 in-box *or* 10 near-miss). Confirm.
-3. **Field size.** §3.3.12 header says **80 × 60 m**; the Final layout drawing (Gambar 10) shows **40 × 60 m**. Confirm the real final-field dimension.
-4. **"Gambar 8 Red Box"** is mislabeled — its dimensions (450 × 2000) are a **line segment**, not the box. Red Box = the 620×415×145 crate.
+**Resolution tracker** — update the Status/Response columns as clarifications are received:
 
-Until clarified, code the state machine around **named stages** (start → gate1&2 → wp1 → double → drop → triple → line → single → landing), not hardcoded WP numbers — so a numbering correction doesn't break the logic.
+| # | Issue | Source sections | Status | Organizer response |
+|---|---|---|---|---|
+| 1 | **Waypoint numbering (Misi 3–4).** Narrative §3.3.4 says Misi 3 = WP2→**WP4**, Misi 4 = WP4→**WP5**. Scoring table §3.3.8 says Misi 3 ends at **WP3**, Misi 4 = **WP3→WP4**. | §3.3.4 vs §3.3.8 | ✅ RESOLVED | Mengikuti scoring table: Misi 3 (WP2→WP3), Misi 4 (WP3→WP4). |
+| 2 | **Misi 2 scoring math.** Table lists 15+25+10=50, but column max is **40**. Likely 15 + (25 in-box *or* 10 near-miss). | §3.3.8 scoring | ✅ RESOLVED | Total Misi 2 maksimal adalah 40 (scoring pas). |
+| 3 | **Field size.** §3.3.12 header says **80 × 60 m**; Gambar 10 shows **40 × 60 m**. | §3.3.12 vs Gambar 10 | ✅ RESOLVED | Lapangan tiap tim 40×60 m. Angka 80 m = total luas untuk 2 lomba paralel. |
+| 4 | **"Gambar 8 Red Box"** dimensions (450 × 2000) are a **line segment**, not the box. Red Box = 620×415×145 crate. | Gambar 8 | ✅ UNDERSTOOD | Mislabel in Panduan; code uses 620×415×145. |
+
+> **Design decision:** until clarified, code the state machine around **named stages** (start → gate1&2 → wp1 → double → drop → triple → line → single → landing), not hardcoded WP numbers — so a numbering correction doesn't break the logic.
 
 ---
 

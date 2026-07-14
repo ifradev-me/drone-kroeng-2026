@@ -48,6 +48,9 @@ class CorridorCenterMission(Mission):
             output_limits=(-settings.MAX_VELOCITY_MS, settings.MAX_VELOCITY_MS))
         lat_sign = -1.0 if settings.CORRIDOR_INVERT_LATERAL else 1.0
         forward = settings.CORRIDOR_FORWARD_MS
+        
+        ever_found = False
+        slow_forward = forward * getattr(settings, 'CORRIDOR_SLOW_FACTOR', 0.5)
 
         rate = Rate(settings.LOOP_HZ)
         rate.reset()
@@ -58,21 +61,29 @@ class CorridorCenterMission(Mission):
             dt = rate.sleep()
             vehicle.pump()
 
-            scan = lidar.get_scan()
+            scan = lidar.get_latest_scan()
+            if scan is None:
+                vehicle.send_velocity_body(0.0, 0.0, 0.0)
+                continue
+                
             found, error_m, left, right = corridor_error(
                 scan, settings.LIDAR_LEFT_DEG, settings.LIDAR_RIGHT_DEG,
-                settings.LIDAR_SECTOR_HALF_DEG, settings.LIDAR_MAX_WALL_M)
+                settings.LIDAR_SECTOR_HALF_DEG, settings.LIDAR_MAX_WALL_M,
+                getattr(settings, 'LIDAR_MIN_DIST_M', 0.05))
 
             if not found:
                 # No two walls in view: keep going straight, hold lateral.
-                vehicle.send_velocity_body(forward, 0.0, 0.0)
+                speed = slow_forward if ever_found else forward
+                
+                vehicle.send_velocity_body(speed, 0.0, 0.0)
                 lat_pid.reset()
                 logger.log({"dt": round(dt, 4), "found": 0,
                             "left_m": round(left, 3) if left else "",
                             "right_m": round(right, 3) if right else "",
-                            "vx_cmd": round(forward, 3), "vy_cmd": 0.0})
+                            "vx_cmd": round(speed, 3), "vy_cmd": 0.0})
                 continue
 
+            ever_found = True
             vy = lat_sign * lat_pid.update(error_m, dt)
             vehicle.send_velocity_body(forward, vy, 0.0)
             logger.log({"dt": round(dt, 4), "found": 1,

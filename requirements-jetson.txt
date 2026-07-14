@@ -7,7 +7,7 @@
 #
 #   pip3 install -r requirements-jetson.txt
 
-pymavlink            # MAVLink + ArduCopter control (GUIDED)
+pymavlink==2.4.41    # MAVLink; pinned for Python 3.6 compat (like numpy)
 pyserial             # UART transport for MAVLink (TELEM2) and RPLIDAR USB
 numpy==1.19.4        # last numpy that builds cleanly on Python 3.6
 pyrplidar            # RPLIDAR A2 360 deg scan (corridor centering), no ROS

@@ -34,10 +34,16 @@ MAX_VELOCITY_MS = 1.0   # clamp on horizontal velocity setpoints (m/s)
 MAX_CLIMB_MS = 0.5      # clamp on vertical velocity setpoints (m/s)
 MAX_YAW_RATE = 0.5      # clamp on yaw-rate setpoints (rad/s)
 
+# ELS watchdog: trigger LAND if FC heartbeat goes stale for this long (s).
+# Camera init is handled in a background thread (see align_marker.run()), so
+# this can safely stay tight. Raise only if you have a legitimate slow path
+# that cannot be moved off the main thread.
+ELS_WATCHDOG_TIMEOUT_S = 15.0
+
 # ---------------------------------------------------------------------------
 # Mission defaults
 # ---------------------------------------------------------------------------
-TARGET_ALTITUDE_M = 1.0       # working altitude (~1 m per rules)
+TARGET_ALTITUDE_M = 1.5       # working altitude (~1 m per rules)
 ALTITUDE_TOLERANCE_M = 0.15   # "reached altitude" band (m)
 HOLD_SECONDS = 15.0           # altitude-hold smoke-test duration (s)
 
@@ -55,6 +61,7 @@ ALIGN_INVERT_FORWARD = False  # ey<0 (marker toward top) -> +vx (move forward)
 # Shared by ALL bottom-cam centering missions (align/drop/land): ALIGN_TOLERANCE,
 # ALIGN_SETTLE_FRAMES, ALIGN_TIMEOUT_S, ALIGN_INVERT_*, ALIGN_DO_TAKEOFF.
 ALIGN_DO_TAKEOFF = True
+ALIGN_DEBUG_PREVIEW = True    # show cv2 live window while testing (set False on Jetson)
 
 # --- Gate approach (gate_approach mission, front cam) -----------------------
 GATE_APPROACH_SPEED_MS = 0.4   # steady forward speed while approaching (m/s)
@@ -83,12 +90,14 @@ LINE_INVERT_YAW = False        # angle>0 (line leans right) -> +yaw_rate (turn r
 LIDAR_PORT = "/dev/ttyUSB0"    # RPLIDAR USB device on the Jetson
 LIDAR_BAUD = 115200            # A2 = 115200 (A3/S1 differ - verify your unit)
 LIDAR_MOTOR_PWM = 500
+LIDAR_MIN_DIST_M = 0.05        # ignore noise/self returns closer than this
 LIDAR_LEFT_DEG = 270.0         # scan angle looking LEFT (verify mounting!)
 LIDAR_RIGHT_DEG = 90.0         # scan angle looking RIGHT
 LIDAR_SECTOR_HALF_DEG = 20.0   # half-width of each wall sector
 LIDAR_MAX_WALL_M = 2.0         # ignore returns farther than this (no wall there)
 CORRIDOR_LATERAL_PID = PIDGains(kp=0.8, ki=0.0, kd=0.05)  # error_m -> vy
 CORRIDOR_FORWARD_MS = 0.3      # forward speed through the corridor (m/s)
+CORRIDOR_SLOW_FACTOR = 0.5     # multiply speed by this if walls lost mid-corridor
 CORRIDOR_SECONDS = 4.0         # drive the centering this long (tune to corridor)
 CORRIDOR_INVERT_LATERAL = False
 
@@ -133,21 +142,30 @@ FRONT_CAM_SOURCE = 0          # V4L2 / DirectShow device index (varies per host)
 # Bottom cam (IMX219-160, CSI) - ArUco / red box / line / landing pad.
 # CSI MUST use GStreamer (rule #5); caps below are deliberate (thermal/memory).
 BOTTOM_CAM_CSI = False         # True on the Jetson; set False to use a USB cam in dev
-BOTTOM_CAM_SOURCE = 1         # USB index when BOTTOM_CAM_CSI is False
+BOTTOM_CAM_SOURCE = 0         # USB index when BOTTOM_CAM_CSI is False
 CSI_WIDTH = 1280
 CSI_HEIGHT = 720
 CSI_FPS = 21                  # keep <= 21; do NOT raise casually
 CSI_FLIP_METHOD = 0           # nvvidconv flip-method (0..7) per mounting
+# Max time (s) to wait for the camera background thread to open the device.
+# Windows/DirectShow can take 20-30 s; CSI on the Jetson is much faster (<2 s).
+CAM_INIT_TIMEOUT_S = 60.0
 
 # ---------------------------------------------------------------------------
 # ArUco
 # ---------------------------------------------------------------------------
 ARUCO_DICT = "4x4_50"         # VERIFY against the KRTI rulebook before flying
-ARUCO_MARKER_LENGTH_M = 0.10  # physical marker side (m) - for pose, if used
+ARUCO_MARKER_BIG_M = 0.50     # large marker (500 mm) - visible from far
+ARUCO_MARKER_SMALL_M = 0.10   # small marker (100 mm) - precise when close
 
 # ---------------------------------------------------------------------------
 # Vision - classical HSV pipeline (Blok 1)
 # ---------------------------------------------------------------------------
+# Morphology params
+COLOR_BLUR_KSIZE = 5
+COLOR_MORPH_OPEN_KSIZE = 3
+COLOR_MORPH_CLOSE_KSIZE = 5
+
 # CALIBRATE these ranges per session/lighting with tools/color_calibrate.py.
 # OpenCV HSV scale: H 0-179, S 0-255, V 0-255. Each color is a list of
 # (lower, upper) ranges; multiple ranges handle hue wraparound (red near H=0).

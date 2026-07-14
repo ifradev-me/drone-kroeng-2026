@@ -52,6 +52,7 @@ class AltitudeHoldMission(Mission):
             vehicle.pump()
             alt = vehicle.get_relative_altitude()
             if alt is None:
+                vehicle.send_velocity_body(0.0, 0.0, 0.0)
                 continue  # no telemetry yet; keep the loop alive
 
             error = target - alt

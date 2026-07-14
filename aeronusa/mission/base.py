@@ -12,6 +12,7 @@ module, and a stop Event for clean shutdown (Ctrl+C / abort).
 Concrete missions register themselves with @register("name").
 """
 
+import threading
 import time
 
 from aeronusa.util.applog import get_logger
@@ -19,6 +20,50 @@ from aeronusa.util.rate import Rate
 
 _log = get_logger("mission")
 _REGISTRY = {}
+
+
+def open_camera_bg(vehicle, cam, settings, stop_event, log=None):
+    """Open *cam* in a daemon background thread while pumping MAVLink heartbeats.
+
+    cv2.VideoCapture on Windows/DirectShow can take 20-30 s to init.  If the
+    main thread calls cam.open() directly it blocks vehicle.pump(), which lets
+    the ELS watchdog fire.  This helper moves the blocking call off the main
+    thread so pump() keeps running throughout.
+
+    Returns True on success, False if the camera never opened or raised IOError.
+    Call this from a mission's run() BEFORE ensure_airborne() so the slow init
+    happens on the ground before the watchdog matters.
+    """
+    if log is None:
+        log = _log
+    cam_exc = [None]
+
+    def _open():
+        try:
+            cam.open()
+        except IOError as exc:
+            cam_exc[0] = exc
+
+    t = threading.Thread(target=_open, daemon=True)
+    t.start()
+    log.info("opening camera (background thread)...")
+
+    cam_timeout = getattr(settings, "CAM_INIT_TIMEOUT_S", 60.0)
+    rate = Rate(settings.LOOP_HZ)
+    rate.reset()
+    deadline = time.time() + cam_timeout
+    while t.is_alive() and time.time() < deadline and not stop_event.is_set():
+        vehicle.pump()
+        rate.sleep()
+
+    if t.is_alive():
+        log.error("camera did not open within %.0fs; aborting", cam_timeout)
+        return False
+    if cam_exc[0] is not None:
+        log.error("camera failed to open: %s", cam_exc[0])
+        return False
+    log.info("camera ready")
+    return True
 
 
 def wait_for_altitude(vehicle, target, settings, stop_event, timeout=30):
@@ -99,7 +144,7 @@ class Mission(object):
         raise NotImplementedError
 
     def run(self, vehicle, logger, settings, stop_event):
-        """Standalone runner: (optional) takeoff -> execute -> (optional) land.
+        """Standalone runner: (optional) takeoff -> execute -> land.
 
         Sequences bypass this and call execute() directly so the drone flies the
         whole mission on one takeoff.
@@ -110,6 +155,6 @@ class Mission(object):
             vehicle.land()
             return False
         ok = self.execute(vehicle, logger, settings, stop_event)
-        if owns_flight and not self.LANDS_WHEN_DONE:
+        if not self.LANDS_WHEN_DONE:
             vehicle.land()
         return ok

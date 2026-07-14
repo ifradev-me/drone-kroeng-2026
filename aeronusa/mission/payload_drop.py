@@ -8,7 +8,7 @@ servo (MAV_CMD_DO_SET_SERVO). Reuses the shared bottom-cam centering helper.
 import time
 
 from aeronusa.control.pid import PID
-from aeronusa.mission.base import Mission, register
+from aeronusa.mission.base import Mission, register, ensure_airborne, open_camera_bg
 from aeronusa.mission.centering import velocity_from_error
 from aeronusa.sensors.camera import Camera
 from aeronusa.util.applog import get_logger
@@ -26,18 +26,44 @@ class PayloadDropMission(Mission):
         return ["dt", "found", "ex", "ey", "vx_cmd", "vy_cmd", "settled",
                 "phase"]
 
-    def execute(self, vehicle, logger, settings, stop_event):
-        detector = TargetDetector(HSVColor(settings.HSV_RED),
-                                  min_area_frac=settings.TARGET_MIN_AREA_FRAC)
+    def run(self, vehicle, logger, settings, stop_event):
+        """Override: open bottom camera via open_camera_bg() before takeoff."""
         cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
                      csi=settings.BOTTOM_CAM_CSI,
                      width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
                      fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
-        try:
-            cam.open()
-        except IOError as exc:
-            log.error("bottom camera failed to open: %s", exc)
+        if not open_camera_bg(vehicle, cam, settings, stop_event, log):
             return False
+        log.info("camera ready; arming and taking off")
+        try:
+            owns_flight = settings.ALIGN_DO_TAKEOFF
+            if not ensure_airborne(vehicle, settings, stop_event, owns_flight):
+                log.warning("%s: did not reach altitude; aborting", self.name)
+                vehicle.land()
+                return False
+            ok = self.execute(vehicle, logger, settings, stop_event, cam=cam)
+            if not self.LANDS_WHEN_DONE:
+                vehicle.land()
+            return ok
+        finally:
+            cam.release()
+
+    def execute(self, vehicle, logger, settings, stop_event, cam=None):
+        detector = TargetDetector(HSVColor(settings.HSV_RED),
+                                  min_area_frac=settings.TARGET_MIN_AREA_FRAC)
+        if cam is None:
+            cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
+                         csi=settings.BOTTOM_CAM_CSI,
+                         width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
+                         fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
+            try:
+                cam.open()
+            except IOError as exc:
+                log.error("bottom camera failed to open: %s", exc)
+                return False
+            owned = True
+        else:
+            owned = False
         try:
             # Make sure the latch is holding before we go hunting for the box.
             vehicle.set_servo(settings.DROP_SERVO_CHANNEL,
@@ -51,7 +77,8 @@ class PayloadDropMission(Mission):
                 log.warning("could not center on the red box; NOT dropping")
             return dropped
         finally:
-            cam.release()
+            if owned:
+                cam.release()
 
     def _center_then_drop(self, vehicle, cam, detector, logger, settings,
                           stop_event):

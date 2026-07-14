@@ -15,7 +15,7 @@ Flip LINE_INVERT_LATERAL / LINE_INVERT_YAW on the bench if it tracks backwards.
 import time
 
 from aeronusa.control.pid import PID
-from aeronusa.mission.base import Mission, register
+from aeronusa.mission.base import Mission, register, ensure_airborne, open_camera_bg
 from aeronusa.sensors.camera import Camera
 from aeronusa.util.applog import get_logger
 from aeronusa.util.rate import Rate
@@ -33,28 +33,55 @@ class LineFollowMission(Mission):
         return ["dt", "found", "offset_x", "angle", "vx_cmd", "vy_cmd",
                 "yaw_cmd", "phase"]
 
-    def execute(self, vehicle, logger, settings, stop_event):
+    def run(self, vehicle, logger, settings, stop_event):
+        """Override: open bottom camera via open_camera_bg() before takeoff."""
+        cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
+                     csi=settings.BOTTOM_CAM_CSI,
+                     width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
+                     fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
+        if not open_camera_bg(vehicle, cam, settings, stop_event, log):
+            return False
+        log.info("camera ready; arming and taking off")
+        try:
+            owns_flight = settings.ALIGN_DO_TAKEOFF
+            if not ensure_airborne(vehicle, settings, stop_event, owns_flight):
+                log.warning("%s: did not reach altitude; aborting", self.name)
+                vehicle.land()
+                return False
+            ok = self.execute(vehicle, logger, settings, stop_event, cam=cam)
+            if not self.LANDS_WHEN_DONE:
+                vehicle.land()
+            return ok
+        finally:
+            cam.release()
+
+    def execute(self, vehicle, logger, settings, stop_event, cam=None):
         detector = LineDetector(HSVColor(settings.HSV_BLACK),
                                 min_pixels=settings.LINE_MIN_PIXELS,
                                 roi_top_frac=settings.LINE_ROI_TOP_FRAC)
         end_id = settings.LINE_END_MARKER_ID
         aruco = ArucoDetector(settings.ARUCO_DICT) if end_id >= 0 else None
-        cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
-                     csi=settings.BOTTOM_CAM_CSI,
-                     width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
-                     fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
-        try:
-            cam.open()
-        except IOError as exc:
-            log.error("bottom camera failed to open: %s", exc)
-            return False
+        if cam is None:
+            cam = Camera(source=settings.BOTTOM_CAM_SOURCE,
+                         csi=settings.BOTTOM_CAM_CSI,
+                         width=settings.CSI_WIDTH, height=settings.CSI_HEIGHT,
+                         fps=settings.CSI_FPS, flip_method=settings.CSI_FLIP_METHOD)
+            try:
+                cam.open()
+            except IOError as exc:
+                log.error("bottom camera failed to open: %s", exc)
+                return False
+            owned = True
+        else:
+            owned = False
         try:
             reason = self._follow(vehicle, cam, detector, aruco, logger,
                                   settings, stop_event)
             log.info("line follow ended: %s", reason)
             return reason in ("reached end marker", "line lost (end of dashes)")
         finally:
-            cam.release()
+            if owned:
+                cam.release()
 
     def _follow(self, vehicle, cam, detector, aruco, logger, settings,
                 stop_event):
