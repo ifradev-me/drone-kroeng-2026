@@ -4,7 +4,7 @@ Autonomous quadcopter for the KRTI 2026 VTOL division: semi-autonomous medical-p
 
 ## Stack (fixed — do not propose alternatives without asking)
 
-- **Flight controller:** Pixhawk 2.4.8 running **ArduPilot / ArduCopter** (firmware target "Pixhawk1")
+- **Flight controller:** Pixhawk 6C running **ArduPilot / ArduCopter** (firmware target "CubeBlack" or "Pixhawk6C")
 - **Companion computer:** NVIDIA Jetson Nano — **JetPack 4.6.6, Ubuntu 18.04, Python 3.6, CUDA 10.2**
 - **FC ↔ companion comms:** **pymavlink** over UART/USB
 - **Language/runtime:** Python, single process, **no ROS**
@@ -62,7 +62,8 @@ python3 plot_debug.py                             # set target log file in-scrip
 
 ## Hardware gotchas (this specific board)
 
-- Pixhawk 2.4.8 is a clone: it may substitute the barometer (set `BARO_OPTIONS`) or IMU — check pre-arm errors. The clone power module can misread battery voltage by ~±30%.
+- Pixhawk 6C is genuine Holybro (STM32H743, FMUv6C): 2MB flash, triple IMU, dual baro, onboard mag (IST8310). No clone-specific workarounds needed.
+- External M8N compass is still preferred (less FC-body interference) — ArduCopter will auto-select via compass priority.
 - Jetson UART: `nvgetty` must be disabled (`sudo systemctl disable nvgetty`) to free the port for MAVLink.
 
 ## Reference repo

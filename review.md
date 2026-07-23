@@ -1,7 +1,3 @@
-This confirms pymavlink still supports 3.6 today (Python 3.6 classifier present), and it's a pure-C-extension package that ships prebuilt wheels — but note the wheel downloaded here is `cp310`, meaning on the Jetson (`cp36`), pip would need to either find a `cp36` wheel or build from source (it ships a C extension `mavnative`, requiring a C compiler on target, or falls back to pure Python parsing — pymavlink generally works pure-Python too). This is a real but moderate risk: unpinned means a future pymavlink release could drop 3.6 support (as numpy already has, hence the explicit `numpy==1.19.4` pin) with no warning, and there's no equivalent explicit pin/comment for pymavlink like there is for numpy. Worth flagging as a settings-discipline/dependency-pinning gap, not a currently-broken bug.
-
-Now I have sufficient findings across all categories. Let me compile the final report.
-
 ## Summary of Review
 
 I read `CLAUDE.md`, `docs/mission.md`, `hardware/specs.md`, `README.md`, `docs/bringup-checklist.md`, `docs/aeronusa-temuan-setup.md`, then the entire `aeronusa/` package (control, mission, sensors, vision, util), `main.py`, all of `tests/`, `tools/plot_debug.py`, both requirements files, and ran the full pytest suite (38/38 pass).

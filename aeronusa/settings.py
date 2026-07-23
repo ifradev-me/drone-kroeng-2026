@@ -43,7 +43,7 @@ ELS_WATCHDOG_TIMEOUT_S = 15.0
 # ---------------------------------------------------------------------------
 # Mission defaults
 # ---------------------------------------------------------------------------
-TARGET_ALTITUDE_M = 1.5       # working altitude (~1 m per rules)
+TARGET_ALTITUDE_M = 1       # working altitude (~1 m per rules)
 ALTITUDE_TOLERANCE_M = 0.15   # "reached altitude" band (m)
 HOLD_SECONDS = 15.0           # altitude-hold smoke-test duration (s)
 
