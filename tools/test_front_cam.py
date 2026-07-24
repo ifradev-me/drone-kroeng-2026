@@ -19,29 +19,84 @@ CANDIDATE_INDEXES = [0, 1, 2, 3]
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
 
 
-def find_camera():
-    for idx in CANDIDATE_INDEXES:
-        cap = cv2.VideoCapture(idx)
+def find_camera(target_idx=None):
+    import platform
+    if platform.system() == "Windows":
+        backend = cv2.CAP_DSHOW
+    else:
+        backend = cv2.CAP_V4L2
+
+    def configure_cap(capture):
+        # Logitech C270 requires MJPG format to stream 1280x720 on USB 2.0 without bandwidth failure (green screen)
+        capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+
+    if target_idx is not None:
+        cap = cv2.VideoCapture(target_idx, backend)
+        configure_cap(cap)
         if cap.isOpened():
             ok, _ = cap.read()
             if ok:
-                print(f"[+] Kamera C270 ditemukan di index {idx}")
-                return cap, idx
+                return cap, target_idx
             cap.release()
-    return None, -1
+        return None, -1
+
+    # Scan and list all active cameras
+    active_cameras = []
+    for idx in CANDIDATE_INDEXES:
+        cap = cv2.VideoCapture(idx, backend)
+        if cap.isOpened():
+            configure_cap(cap)
+            ok, _ = cap.read()
+            if ok:
+                active_cameras.append(idx)
+            cap.release()
+
+    if not active_cameras:
+        return None, -1
+
+    print(f"[+] Kamera aktif yang terdeteksi: {active_cameras}")
+    # Choose the first one as default if not specified
+    default_idx = active_cameras[0]
+    # If there are multiple, suggest trying others
+    if len(active_cameras) > 1:
+        print(f"    ℹ️ Menggunakan default index {default_idx}. Anda bisa memilih index lain dengan cara:")
+        for ac in active_cameras:
+            print(f"       python tools/test_front_cam.py {ac}")
+    
+    cap = cv2.VideoCapture(default_idx, backend)
+    configure_cap(cap)
+    return cap, default_idx
 
 
 def main():
     os.makedirs(LOG_DIR, exist_ok=True)
 
     print("=== Test Kamera Depan (Logitech C270) ===")
-    cap, idx = find_camera()
+    
+    # Baca input index dari argument CLI jika ada
+    target_idx = None
+    if len(sys.argv) > 1:
+        try:
+            target_idx = int(sys.argv[1])
+            print(f"[*] Mencoba membuka kamera index: {target_idx}")
+        except ValueError:
+            print(f"[WARN] Argumen '{sys.argv[1]}' bukan nomor index valid. Mencoba auto-detect...")
+
+    cap, idx = find_camera(target_idx)
     if cap is None:
-        print("[ERROR] Kamera tidak ditemukan di index manapun (0-3).")
-        print("        Pastikan C270 terpasang dan driver terinstall.")
+        print("[ERROR] Kamera tidak ditemukan/gagal dibuka.")
+        if target_idx is not None:
+            print(f"        Gagal membuka index yang Anda minta ({target_idx}).")
+        else:
+            print("        Pastikan USB terpasang dan driver terinstall.")
         sys.exit(1)
 
-    # Set resolusi
+    # Set resolusi & format
+    import platform
+    if platform.system() != "Windows":
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
