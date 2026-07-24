@@ -33,7 +33,7 @@ def find_camera(target_idx=None):
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
     if target_idx is not None:
-        cap = cv2.VideoCapture(target_idx, backend)
+        cap = cv2.VideoCapture(target_idx + backend)
         configure_cap(cap)
         if cap.isOpened():
             ok, _ = cap.read()
@@ -45,7 +45,7 @@ def find_camera(target_idx=None):
     # Scan and list all active cameras
     active_cameras = []
     for idx in CANDIDATE_INDEXES:
-        cap = cv2.VideoCapture(idx, backend)
+        cap = cv2.VideoCapture(idx + backend)
         if cap.isOpened():
             configure_cap(cap)
             ok, _ = cap.read()
@@ -65,7 +65,7 @@ def find_camera(target_idx=None):
         for ac in active_cameras:
             print(f"       python tools/test_front_cam.py {ac}")
     
-    cap = cv2.VideoCapture(default_idx, backend)
+    cap = cv2.VideoCapture(default_idx + backend)
     configure_cap(cap)
     return cap, default_idx
 
