@@ -64,6 +64,11 @@ def main():
             print("[ERROR] Frame read gagal.")
             break
 
+        # Safety check untuk empty/NULL frames (GStreamer startup lag)
+        if frame is None or frame.size == 0:
+            print("[WARN] Menerima frame kosong dari CSI, melewati...")
+            continue
+
         frame_count += 1
         elapsed = time.time() - t0
         fps_actual = frame_count / elapsed if elapsed > 0 else 0.0

@@ -93,13 +93,6 @@ def main():
             print("        Pastikan USB terpasang dan driver terinstall.")
         sys.exit(1)
 
-    # Set resolusi & format
-    import platform
-    if platform.system() != "Windows":
-        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps_cap = cap.get(cv2.CAP_PROP_FPS)
@@ -115,6 +108,11 @@ def main():
         if not ok:
             print("[ERROR] Frame read gagal — kemungkinan kamera dicabut.")
             break
+
+        # Safety check untuk empty/NULL frames (kasus klasik driver V4L2 Jetson)
+        if frame is None or frame.size == 0:
+            print("[WARN] Menerima frame kosong, melewati...")
+            continue
 
         frame_count += 1
         elapsed = time.time() - t0
