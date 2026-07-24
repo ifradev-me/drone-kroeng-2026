@@ -15,13 +15,15 @@ import time
 import sys
 
 # Coba semua index jika default tidak ketemu
-CANDIDATE_INDEXES = [0, 1, 2, 3]
+# Coba index 1, 2, 3 terlebih dahulu (index 0 adalah CSI cam yang bisa membuat V4L2 hang)
+CANDIDATE_INDEXES = [1, 2, 3, 0]
 LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "logs")
 
 
 def find_camera():
     for idx in CANDIDATE_INDEXES:
-        cap = cv2.VideoCapture(idx)
+        # Gunakan backend CAP_V4L2 secara eksplisit untuk webcam USB
+        cap = cv2.VideoCapture(idx, cv2.CAP_V4L2)
         if cap.isOpened():
             ok, _ = cap.read()
             if ok:
