@@ -1,10 +1,12 @@
 """
-Test koneksi Laptop ↔ Pixhawk via pymavlink (USB atau serial).
+Test koneksi Jetson/Laptop ↔ Pixhawk via pymavlink (USB atau serial).
 
-Jalankan di LAPTOP:
-    python tools/test_pixhawk.py           (Windows: auto-scan COM port)
-    python tools/test_pixhawk.py COM3      (paksa port)
-    python tools/test_pixhawk.py /dev/ttyACM0  (Linux)
+Jalankan:
+    python3 tools/test_pixhawk.py                        # auto-scan port
+    python3 tools/test_pixhawk.py /dev/ttyTHS1          # UART GPIO Jetson
+    python3 tools/test_pixhawk.py /dev/ttyTHS1 921600   # paksa baud rate
+    python3 tools/test_pixhawk.py /dev/ttyACM0 115200   # via USB
+    python3 tools/test_pixhawk.py COM3 115200            # Windows
 
 Apa yang dicek:
   1. Koneksi MAVLink berhasil (heartbeat)
@@ -66,25 +68,41 @@ def main():
             print("  - Atau jalankan: python tools/test_pixhawk.py COM3")
             sys.exit(1)
 
-    baud = 115200
-    print(f"[*] Mencoba connect ke Pixhawk di {port} @ {baud} bps...")
-    print("    (Tunggu hingga 15 detik...)\n")
+    # Baud rate dari argumen ke-2, atau auto-scan urutan dari yang paling umum
+    if len(sys.argv) > 2:
+        baud_list = [int(sys.argv[2])]
+    else:
+        baud_list = [921600, 57600, 115200, 1500000]
 
-    try:
-        conn = mavutil.mavlink_connection(port, baud=baud, timeout=15)
-    except Exception as e:
-        print(f"[ERROR] Tidak bisa buka port: {e}")
+    conn = None
+    for baud in baud_list:
+        print(f"[*] Mencoba connect ke Pixhawk di {port} @ {baud} bps...")
+        print("    (Tunggu hingga 8 detik...)")
+        try:
+            c = mavutil.mavlink_connection(port, baud=baud, timeout=8)
+            hb_test = c.wait_heartbeat(timeout=8)
+            if hb_test is not None:
+                print(f"[+] Heartbeat ditemukan di baud {baud}!")
+                conn = c
+                # simpan heartbeat pertama untuk dipakai di bawah
+                hb = hb_test
+                break
+            else:
+                print(f"    Tidak ada heartbeat di {baud} bps, coba berikutnya...")
+                c.close()
+        except Exception as e:
+            print(f"    Gagal di {baud} bps: {e}")
+
+    if conn is None:
+        print("\n[ERROR] Tidak ada heartbeat dari Pixhawk di semua baud rate yang dicoba.")
+        print("  Cek:")
+        print("  1. Kabel TX-RX sudah di-cross? (TX Pixhawk -> RX Jetson, RX Pixhawk -> TX Jetson)")
+        print("  2. nvgetty sudah di-disable? (sudo systemctl disable nvgetty && sudo reboot)")
+        print("  3. SERIAL2_BAUD di Pixhawk = 921 (921600)?")
+        print("  4. Permission port: sudo chmod 666 /dev/ttyTHS1")
         sys.exit(1)
 
-    # --- Tunggu heartbeat ---
-    hb = conn.wait_heartbeat(timeout=15)
-    if hb is None:
-        print("[ERROR] Tidak ada heartbeat dari Pixhawk dalam 15 detik.")
-        print("  - Pastikan firmware sudah terflash (ArduCopter)")
-        print("  - Pastikan kabel USB bukan kabel charge-only")
-        sys.exit(1)
-
-    print(f"[+] HEARTBEAT diterima!")
+    print(f"\n[+] HEARTBEAT diterima!")
     print(f"    System ID : {conn.target_system}")
     print(f"    Component : {conn.target_component}")
     print(f"    Autopilot : {hb.autopilot}  (3=ArduPilot)")

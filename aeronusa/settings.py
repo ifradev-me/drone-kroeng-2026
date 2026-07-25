@@ -11,6 +11,11 @@ only syntax in code that reaches the Jetson (no dataclasses, no walrus ':=').
 """
 
 from collections import namedtuple
+import os
+
+IS_JETSON = os.path.exists("/etc/nv_tegra_release")
+
+
 
 # ---------------------------------------------------------------------------
 # PID gains  (one tuple per corrected axis)
@@ -61,7 +66,7 @@ ALIGN_INVERT_FORWARD = False  # ey<0 (marker toward top) -> +vx (move forward)
 # Shared by ALL bottom-cam centering missions (align/drop/land): ALIGN_TOLERANCE,
 # ALIGN_SETTLE_FRAMES, ALIGN_TIMEOUT_S, ALIGN_INVERT_*, ALIGN_DO_TAKEOFF.
 ALIGN_DO_TAKEOFF = True
-ALIGN_DEBUG_PREVIEW = True    # show cv2 live window while testing (set False on Jetson)
+ALIGN_DEBUG_PREVIEW = True    # show cv2 live window while testing (set False on Jetson or when running via SSH)
 
 # --- Gate approach (gate_approach mission, front cam) -----------------------
 GATE_APPROACH_SPEED_MS = 0.4   # steady forward speed while approaching (m/s)
@@ -141,7 +146,7 @@ FRONT_CAM_SOURCE = 0          # V4L2 / DirectShow device index (varies per host)
 
 # Bottom cam (IMX219-160, CSI) - ArUco / red box / line / landing pad.
 # CSI MUST use GStreamer (rule #5); caps below are deliberate (thermal/memory).
-BOTTOM_CAM_CSI = False         # True on the Jetson; set False to use a USB cam in dev
+BOTTOM_CAM_CSI = IS_JETSON         # True on the Jetson; set False to use a USB cam in dev
 BOTTOM_CAM_SOURCE = 0         # USB index when BOTTOM_CAM_CSI is False
 CSI_WIDTH = 1280
 CSI_HEIGHT = 720
