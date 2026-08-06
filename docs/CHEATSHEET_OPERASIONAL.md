@@ -1,7 +1,7 @@
 # Let's Fly! — Panduan Start Cepat AeroNusa KRTI 2026
 
 > Halaman ini adalah **cheatsheet operasional**.
-> Baca `docs/sim.md` untuk penjelasan lengkap setiap misi.
+> Baca `docs/PANDUAN_SIMULASI.md` untuk penjelasan lengkap setiap misi.
 
 ---
 

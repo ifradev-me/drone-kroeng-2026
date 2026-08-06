@@ -1,4 +1,4 @@
-# Bring-up & Pre-flight Checklist — AeroNusa (KRTI 2026 VTOL)
+# Checklist Sebelum Lomba — AeroNusa (KRTI 2026 VTOL)
 
 Field-usable checklist tied to the code. Settings keys refer to
 [`aeronusa/settings.py`](../aeronusa/settings.py); tools are under [`tools/`](../tools/).
@@ -12,12 +12,12 @@ Sources: [`CLAUDE.md`](../CLAUDE.md) (hard rules + board gotchas),
 
 ## 1. One-time hardware bring-up (per build / after a re-flash)
 
-### Pixhawk 2.4.8 (clone — see CLAUDE.md gotchas)
-- [ ] Firmware = **ArduPilot/ArduCopter**, variant **Pixhawk1** (NOT PX4).
-- [ ] Board reads as **FMUv2/FMUv3**, clean flash.
-- [ ] Pre-arm clean: if baro substituted set `BARO_OPTIONS`; check IMU substitution.
-- [ ] Power module (PM06D) voltage scaling calibrated — clone PMs misread by ±30%.
-- [ ] Compass = external u-blox M8N (board has no internal mag); calibrate.
+### Pixhawk 6C (Holybro genuine FMUv6C — ArduPilot)
+- [ ] Firmware = **ArduPilot/ArduCopter** (firmware target "Pixhawk6C" or "CubeBlack").
+- [ ] Board reads as **Pixhawk 6C**, clean flash.
+- [ ] Pre-arm clean: sensor calibration complete (IMU x3, Baro x2, Mag).
+- [ ] Power module (PM06D) voltage scaling calibrated.
+- [ ] Compass = external u-blox M8N (plus onboard IST8310 mag); calibrate.
 - [ ] GPS/EKF reaches "ready to arm" (needed for GUIDED).
 
 ### Jetson Nano (companion)

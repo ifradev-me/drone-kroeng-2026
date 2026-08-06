@@ -59,21 +59,20 @@ print("Heartbeat dari system %u component %u" % (
 > [!IMPORTANT]
 > Cek Device Manager Windows (Win+X → Device Manager → Ports) untuk tau nomor COMx yang benar saat Pixhawk disambung via USB.
 
-### Parameter Pixhawk yang WAJIB di-set (Mission Planner → Full Parameter List)
+### Parameter Pixhawk 6C yang WAJIB di-set (Mission Planner → Full Parameter List)
 
 | Parameter | Nilai | Keterangan |
 |-----------|-------|-----------|
 | `SERIAL2_PROTOCOL` | `2` | MAVLink 2 di TELEM2 (untuk Jetson) |
 | `SERIAL2_BAUD` | `921` | = 921600 bps (match `FLIGHT_BAUD` di settings.py) |
-| `SERIAL4_PROTOCOL` | `9` | RangeFinder di SERIAL4 (untuk TF-Mini) |
-| `SERIAL4_BAUD` | `115` | = 115200 bps (default TF-Mini) |
-| `RNGFND1_TYPE` | `20` | TF-Mini = type 20 di ArduCopter |
+| `SERIAL4_PROTOCOL` | `9` | RangeFinder di TELEM3 (SERIAL4 port) |
+| `SERIAL4_BAUD` | `115` | = 115200 bps (default TF-Mini UART) |
+| `RNGFND1_TYPE` | `20` | TF-Mini Benewake Serial (UART) |
 | `RNGFND1_MIN_CM` | `10` | Minimum range 10 cm |
 | `RNGFND1_MAX_CM` | `800` | Maximum 8 meter |
 | `RNGFND1_ORIENT` | `25` | Downward facing |
 | `RNGFND1_GNDCLEAR` | `10` | Jarak ke tanah saat landing (cm) |
 | `EK3_SRC1_POSZ` | `2` | Gunakan rangefinder untuk altitude source |
-| `BARO_OPTIONS` | `0` atau `1` | Coba 0 dulu; kalau pre-arm error baro, set 1 |
 
 ---
 
@@ -285,19 +284,18 @@ while True:
 ### Parameter Pixhawk TF-Mini (set via Mission Planner Full Param List)
 
 ```
-RNGFND1_TYPE   = 20      # TF-Mini (Benewake)
+RNGFND1_TYPE   = 20      # TF-Mini UART (Benewake Serial)
 RNGFND1_MIN_CM = 10      # 10 cm minimum
 RNGFND1_MAX_CM = 800     # 800 cm = 8 m maximum
 RNGFND1_ORIENT = 25      # 25 = downward
 RNGFND1_GNDCLEAR = 10   # tinggi sensor dari tanah saat di-ground (cm)
-SERIAL4_PROTOCOL = 9     # rangefinder protocol
-SERIAL4_BAUD   = 115     # 115200 bps (atau kalau pakai I2C: berbeda)
+SERIAL4_PROTOCOL = 9     # Rangefinder protocol di TELEM3 (SERIAL4 port)
+SERIAL4_BAUD   = 115     # 115200 bps
 ```
 
-> [!WARNING]
-> TF-Mini bisa diwiring ke Pixhawk via **UART (serial)** atau **I2C**.  
-> Konfirmasi dulu kabel yang dipakai tim. Kalau UART → gunakan SERIAL4.  
-> Kalau I2C → `RNGFND1_TYPE = 25` (Benewake I2C) dan setting berbeda.
+> [!NOTE]
+> TF-Mini terhubung via **UART (serial)** ke port **TELEM3 (SERIAL4)** pada Pixhawk 6C.  
+> Gunakan `RNGFND1_TYPE = 20` dan `SERIAL4_PROTOCOL = 9`.
 
 ### Kalibrasi TF-Mini
 

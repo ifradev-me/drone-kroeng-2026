@@ -75,4 +75,4 @@ python3 plot_debug.py                             # set target log file in-scrip
 
 ## More detail
 Physical hardware reference: hardware/specs.md.
-Full reasoning, version constraints, camera thermal notes, and setup commands: see `docs/aeronusa-temuan-setup.md`.
+Full reasoning, version constraints, camera thermal notes, and setup commands: see `docs/aeronusa-pre-build-research.md`.

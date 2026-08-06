@@ -4,7 +4,7 @@
 > menggunakan dua opsi: **Mission Planner SITL** (Windows/Linux) dan **Gazebo** (Linux).
 > Dibaca sekali sebelum sesi test. Bahasa Indonesia.
 >
-> Sumber: `docs/mission.md`, `docs/bringup-checklist.md`, `docs/aeronusa-temuan-setup.md`.
+> Sumber: `docs/mission.md`, `docs/CHECKLIST_SEBELUM_LOMBA.md`, `docs/aeronusa-pre-build-research.md`.
 
 ---
 
@@ -301,7 +301,7 @@ Untuk simulasi yang lebih realistis, buat world Gazebo dengan:
 
 ## 8. Bench Sign-Check (WAJIB sebelum terbang fisik)
 
-> Dari `docs/bringup-checklist.md` §3. Lakukan dengan **propeller OFF**.
+> Dari `docs/CHECKLIST_SEBELUM_LOMBA.md` §3. Lakukan dengan **propeller OFF**.
 > Pegang drone, jalankan misi, konfirmasi arah gerak sudah benar.
 > Jika terbalik → flip flag yang sesuai di `settings.py`.
 

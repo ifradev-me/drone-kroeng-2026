@@ -35,7 +35,7 @@ Physical reference for the drone. Source: team KROENG KRTI 2026 proposal. **The 
 | Power module | **Holybro PM06D** | Battery → Pixhawk + ESC power & sensing |
 | DC-DC converter | **XL4015 step-down** | Powers the Jetson from the main pack |
 | GPS / compass | **u-blox M8N** | Onboard magnetometer. Pixhawk 6C also has internal mag (IST8310) — both active, external preferred |
-| Altitude rangefinder | **TF-Mini LiDAR** | 0.1–12 m, up to 100 Hz, downward; wired to **Pixhawk via I2C** |
+| Altitude rangefinder | **TF-Mini LiDAR** | 0.1–12 m, up to 100 Hz, downward; wired to **Pixhawk via TELEM3 (SERIAL4 UART)** |
 | 360° LiDAR | **RPLIDAR A2** | ~18 m range, 0.33° angular res; wired to **Jetson** (USB) |
 | Front camera | **Logitech C270** | USB UVC; gate detection |
 | Bottom camera | **IMX219-160** | CSI, 160° FOV; ArUco / red box / line / landing pad |
@@ -45,7 +45,7 @@ Physical reference for the drone. Source: team KROENG KRTI 2026 proposal. **The 
 
 ## Wiring / connection map
 
-**On Pixhawk 6C (direct):** GPS M8N → GPS1 port · TF-Mini → **I2C port** (addr 0x10) · FrSky S6R → RC IN · telemetry radio → TELEM1
+**On Pixhawk 6C (direct):** GPS M8N → GPS1 port · TF-Mini → **TELEM3 / SERIAL4 (UART 115200 baud)** · FrSky S6R → RC IN · telemetry radio → TELEM1
 **On Jetson (companion):** RPLIDAR A2 (USB) · Logitech C270 (USB) · IMX219 (CSI)
 **Jetson ↔ Pixhawk:** MAVLink over **UART (TELEM2)** via pymavlink — Jetson sends GUIDED velocity setpoints
 

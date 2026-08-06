@@ -15,7 +15,7 @@ flight control runs on a Pixhawk (ArduPilot). One Python process, no ROS.
 
 For the *why* behind every technology choice and version pin, read
 [`CLAUDE.md`](CLAUDE.md) (the hard rules) and
-[`docs/aeronusa-temuan-setup.md`](docs/aeronusa-temuan-setup.md) (full reasoning
+[`docs/aeronusa-pre-build-research.md`](docs/aeronusa-pre-build-research.md) (full reasoning
 + setup). Hardware is described in [`hardware/specs.md`](hardware/specs.md).
 
 ---
@@ -128,7 +128,7 @@ python tools/aruco_test.py --cam 0                # live webcam detection
 
 ### Jetson Nano (companion, on the drone)
 
-Follow [`docs/aeronusa-temuan-setup.md`](docs/aeronusa-temuan-setup.md) §6
+Follow [`docs/aeronusa-pre-build-research.md`](docs/aeronusa-pre-build-research.md) §6
 (env 2). Key points: flash JetPack 4.6.6, `disable nvgetty` to free the UART,
 add swap, build OpenCV from source with CUDA, then:
 
@@ -241,7 +241,7 @@ still needs the hybrid SITL + webcam testing described above.
 - [x] Lateral/forward/yaw control wired to the PID axes — lateral: align/drop/land; forward: `gate_approach`; yaw: `line_follow`
 - [x] Unit test suite in `tests/` (pytest, 38 tests): PID, Rate, logger, vision detectors, lidar math, mission registry/`ensure_airborne`, sequencer + per-stage overrides
 - [x] Per-stage parameter sets via `SettingsOverlay` (Double vs Triple corridor timing: `CORRIDOR_SECONDS` 3.0 / 6.0)
-- [x] Hardware bring-up + pre-flight + log-review checklist ([`docs/bringup-checklist.md`](docs/bringup-checklist.md))
+- [x] Hardware bring-up + pre-flight + log-review checklist ([`docs/CHECKLIST_SEBELUM_LOMBA.md`](docs/CHECKLIST_SEBELUM_LOMBA.md))
 - [ ] Blok 2 (YOLO) gate-type classifier — only if geometric `classify_type` proves unreliable in the field
 
 ---

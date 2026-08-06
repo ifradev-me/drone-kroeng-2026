@@ -142,7 +142,7 @@ def connection_for(mode):
 # Cameras
 # ---------------------------------------------------------------------------
 # Front cam (Logitech C270, USB) - gate detection/approach.
-FRONT_CAM_SOURCE = 0          # V4L2 / DirectShow device index (varies per host)
+FRONT_CAM_SOURCE = 1       # V4L2 / DirectShow device index (varies per host)
 
 # Bottom cam (IMX219-160, CSI) - ArUco / red box / line / landing pad.
 # CSI MUST use GStreamer (rule #5); caps below are deliberate (thermal/memory).

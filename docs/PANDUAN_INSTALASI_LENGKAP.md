@@ -1,6 +1,6 @@
 # 🚁 Panduan Lengkap Instalasi & Setup — AeroNusa KRTI 2026
 
-> Disarikan dari [proposal.pdf](file:///d:/coding/projectku/drone/docs/proposal.pdf), [README.md](file:///d:/coding/projectku/drone/README.md), [aeronusa-temuan-setup.md](file:///d:/coding/projectku/drone/docs/aeronusa-temuan-setup.md), [bringup-checklist.md](file:///d:/coding/projectku/drone/docs/bringup-checklist.md), dan [specs.md](file:///d:/coding/projectku/drone/hardware/specs.md).
+> Disarikan dari [proposal.pdf](file:///d:/coding/projectku/drone/docs/proposal.pdf), [README.md](file:///d:/coding/projectku/drone/README.md), [aeronusa-pre-build-research.md](file:///d:/coding/projectku/drone/docs/aeronusa-pre-build-research.md), [CHECKLIST_SEBELUM_LOMBA.md](file:///d:/coding/projectku/drone/docs/CHECKLIST_SEBELUM_LOMBA.md), dan [specs.md](file:///d:/coding/projectku/drone/hardware/specs.md).
 
 ---
 
@@ -10,7 +10,7 @@ Drone ini punya **3 "komputer" yang saling terhubung**:
 
 ```mermaid
 graph LR
-    A["🎮 Laptop (GCS)<br/>Dev + Simulasi + Monitor"] -->|Telemetry Radio| B["✈️ Pixhawk 2.4.8<br/>Flight Controller"]
+    A["🎮 Laptop (GCS)<br/>Dev + Simulasi + Monitor"] -->|Telemetry Radio| B["✈️ Pixhawk 6C<br/>Flight Controller"]
     C["🧠 Jetson Nano<br/>Companion Computer"] -->|UART MAVLink| B
     D["📡 RC Transmitter"] -->|2.4GHz| E["FrSky S6R<br/>RC Receiver"] --> B
 ```
@@ -18,7 +18,7 @@ graph LR
 | Komputer | Peran | Lokasi |
 |---|---|---|
 | **Laptop** | Develop kode, jalankan simulasi (SITL), monitor via Mission Planner | Di meja / GCS |
-| **Pixhawk 2.4.8** | Kontrol terbang (motor, stabilisasi, GPS, altitude) | Di drone |
+| **Pixhawk 6C** | Kontrol terbang (motor, stabilisasi, GPS, altitude) | Di drone |
 | **Jetson Nano** | Computer vision, AI, kirim perintah navigasi ke Pixhawk | Di drone |
 
 ---
@@ -29,7 +29,7 @@ Dari proposal PDF dan [specs.md](file:///d:/coding/projectku/drone/hardware/spec
 
 | Komponen | Part | Dipasang di | Terhubung ke |
 |---|---|---|---|
-| Flight Controller | **Pixhawk 2.4.8** (clone) | Drone (tengah) | Semua sensor FC + Jetson |
+| Flight Controller | **Pixhawk 6C** (Holybro) | Drone (tengah) | Semua sensor FC + Jetson |
 | Companion Computer | **NVIDIA Jetson Nano** | Drone | RPLIDAR, kamera, Pixhawk |
 | Motor | **T-Motor MN3508** ×4 | Drone (ujung arm) | ESC |
 | ESC | **Hobbywing Pro 50A** ×4 | Drone | Motor + Pixhawk |
@@ -171,7 +171,7 @@ python main.py --mode test --mission altitude_hold --connect udp:127.0.0.1:14550
 ---
 
 ### ═══════════════════════════════════════
-### TAHAP 2: Setup Pixhawk 2.4.8
+### TAHAP 2: Setup Pixhawk 6C
 ### ═══════════════════════════════════════
 
 **Tujuan:** Flight controller siap menerima perintah dari Jetson dan pilot.
