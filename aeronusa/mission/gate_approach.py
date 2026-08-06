@@ -16,6 +16,8 @@ the drone strafes/climbs the wrong way.
 
 import time
 
+import cv2
+
 from aeronusa.control.pid import PID
 from aeronusa.mission.base import Mission, register, ensure_airborne, open_camera_bg
 from aeronusa.sensors.camera import Camera
@@ -92,6 +94,9 @@ class GateApproachMission(Mission):
         deadline = time.time() + settings.GATE_TIMEOUT_S
         log.info("approaching gate (Ctrl+C to stop)")
 
+        debug = getattr(settings, "ALIGN_DEBUG_PREVIEW", False)
+        win_name = "gate_approach [DEBUG]"
+
         while time.time() < deadline and not stop_event.is_set():
             dt = rate.sleep()
             vehicle.pump()
@@ -140,6 +145,15 @@ class GateApproachMission(Mission):
                         "vx_cmd": round(vx, 3), "vy_cmd": round(vy, 3),
                         "vz_cmd": round(vz, 3), "phase": "approach"})
 
+            if debug:
+                cv2.imshow(win_name, frame)
+                if cv2.waitKey(1) & 0xFF == ord('q'):
+                    log.info("debug preview: 'q' pressed -> stopping")
+                    stop_event.set()
+                    break
+
+        if debug:
+            cv2.destroyAllWindows()
         log.info("gate approach ended (timeout/stop)")
         return False
 
