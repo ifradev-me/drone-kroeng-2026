@@ -107,6 +107,9 @@ class PrecisionLandMission(Mission):
                 log.info("reached final altitude %.2f m", alt)
                 return True
 
+            # Safety: if we have NO altitude at all, hold — never descend blind.
+            alt_available = alt is not None
+
             ok, frame = cam.read()
             if not ok:
                 vehicle.send_velocity_body(0.0, 0.0, 0.0)
@@ -118,7 +121,7 @@ class PrecisionLandMission(Mission):
                 lat_pid.reset()
                 fwd_pid.reset()
                 logger.log({"dt": round(dt, 4), "found": 0,
-                            "alt": round(alt, 3) if alt is not None else "",
+                            "alt": round(alt, 3) if alt_available else "",
                             "vz_cmd": 0.0, "phase": "search"})
                 continue
 
@@ -127,15 +130,16 @@ class PrecisionLandMission(Mission):
                                          lat_sign, fwd_sign)
             centered = (abs(ex) < settings.ALIGN_TOLERANCE
                         and abs(ey) < settings.ALIGN_TOLERANCE)
-            vz = settings.LAND_DESCENT_MS if centered else 0.0  # descend if centered
+            # Only descend when centered AND altitude is known.
+            vz = settings.LAND_DESCENT_MS if (centered and alt_available) else 0.0
             vehicle.send_velocity_body(vx, vy, vz)
 
             logger.log({"dt": round(dt, 4), "found": 1,
                         "ex": round(ex, 4), "ey": round(ey, 4),
-                        "alt": round(alt, 3) if alt is not None else "",
+                        "alt": round(alt, 3) if alt_available else "",
                         "vx_cmd": round(vx, 3), "vy_cmd": round(vy, 3),
                         "vz_cmd": round(vz, 3),
-                        "phase": "descend" if centered else "center"})
+                        "phase": "descend" if (centered and alt_available) else "center"})
 
         log.info("descend loop ended (timeout/stop)")
         return False

@@ -52,7 +52,27 @@ class Vehicle(object):
         self.target_system = self.master.target_system
         self.target_component = self.master.target_component
         self._last_heartbeat_time = time.time()
+        self.request_streams()
         return hb
+
+    def request_streams(self, rate_hz=4):
+        """Ask the FC to stream telemetry at rate_hz.
+
+        Covers the case where SR2_* params are still at factory 0 (no
+        telemetry to TELEM2).  Even if the params are already set this is
+        harmless — the FC just honours the higher of the two rates.
+        """
+        for stream_id in [
+            mavutil.mavlink.MAV_DATA_STREAM_ALL,
+            mavutil.mavlink.MAV_DATA_STREAM_EXTENDED_STATUS,
+            mavutil.mavlink.MAV_DATA_STREAM_POSITION,
+            mavutil.mavlink.MAV_DATA_STREAM_EXTRA1,
+            mavutil.mavlink.MAV_DATA_STREAM_EXTRA2,
+            mavutil.mavlink.MAV_DATA_STREAM_EXTRA3,
+        ]:
+            self.master.mav.request_data_stream_send(
+                self.target_system, self.target_component,
+                stream_id, rate_hz, 1)
 
     def close(self):
         if self.master is not None:
@@ -70,6 +90,8 @@ class Vehicle(object):
             if msg is None:
                 break
             msg_type = msg.get_type()
+            if msg_type == "BAD_DATA":
+                continue
             self._messages[msg_type] = msg
             if msg_type == "HEARTBEAT":
                 self._last_heartbeat_time = time.time()
@@ -184,8 +206,6 @@ class Vehicle(object):
             vx, vy, vz,     # velocity m/s
             0, 0, 0,        # acceleration (ignored)
             0, yaw_rate)    # yaw (ignored), yaw_rate
-
-
 
     @staticmethod
     def _vel_mask(yaw_rate):

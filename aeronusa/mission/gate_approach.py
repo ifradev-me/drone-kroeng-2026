@@ -24,7 +24,7 @@ from aeronusa.sensors.camera import Camera
 from aeronusa.util.applog import get_logger
 from aeronusa.util.rate import Rate
 from aeronusa.vision.color import HSVColor
-from aeronusa.vision.gate import GateDetector
+from aeronusa.vision.gate import GateDetector, GateTypeTracker
 from aeronusa.vision.geometry import camera_matrix_from_fov
 
 log = get_logger("mission.gate_approach")
@@ -35,7 +35,7 @@ class GateApproachMission(Mission):
 
     def columns(self):
         return ["dt", "found", "ex", "ey", "dist_m", "area_frac",
-                "vx_cmd", "vy_cmd", "vz_cmd", "phase"]
+                "vx_cmd", "vy_cmd", "vz_cmd", "gate_type", "phase"]
 
     def run(self, vehicle, logger, settings, stop_event):
         """Override: open front camera via open_camera_bg() before takeoff."""
@@ -92,6 +92,8 @@ class GateApproachMission(Mission):
         rate = Rate(settings.LOOP_HZ)
         rate.reset()
         deadline = time.time() + settings.GATE_TIMEOUT_S
+        type_tracker = GateTypeTracker(
+            min_consecutive=getattr(settings, 'GATE_TYPE_MIN_FRAMES', 5))
         log.info("approaching gate (Ctrl+C to stop)")
 
         debug = getattr(settings, "ALIGN_DEBUG_PREVIEW", False)
@@ -114,11 +116,13 @@ class GateApproachMission(Mission):
                     camera_matrix=camera_matrix)
 
             det = detector.detect(frame)
+            gate_type = type_tracker.update(detector.classify_type(frame))
             if det is None:
                 vehicle.send_velocity_body(0.0, 0.0, 0.0)
                 lat_pid.reset()
                 vert_pid.reset()
-                logger.log({"dt": round(dt, 4), "found": 0, "phase": "search"})
+                logger.log({"dt": round(dt, 4), "found": 0,
+                            "gate_type": gate_type, "phase": "search"})
                 continue
 
             ex, ey = det.offset
@@ -127,9 +131,11 @@ class GateApproachMission(Mission):
                      and det.distance_m <= settings.GATE_PASS_DISTANCE_M) \
                 or area_frac >= settings.GATE_PASS_AREA_FRAC
             if close:
-                log.info("gate close (dist=%s area=%.2f) -> pass through",
+                log.info("gate close (type=%s dist=%s area=%.2f) -> pass through",
+                         gate_type,
                          ("%.2f" % det.distance_m) if det.distance_m else "n/a",
                          area_frac)
+                self._last_gate_type = gate_type
                 self._pass_through(vehicle, logger, settings, stop_event)
                 return True
 
@@ -143,7 +149,8 @@ class GateApproachMission(Mission):
                         "dist_m": round(det.distance_m, 3) if det.distance_m
                         else "", "area_frac": round(area_frac, 4),
                         "vx_cmd": round(vx, 3), "vy_cmd": round(vy, 3),
-                        "vz_cmd": round(vz, 3), "phase": "approach"})
+                        "vz_cmd": round(vz, 3),
+                        "gate_type": gate_type, "phase": "approach"})
 
             if debug:
                 cv2.imshow(win_name, frame)
