@@ -233,28 +233,44 @@ def main():
         print("  EKF        : tidak ada data")
 
     # --------------------------------------------------------
-    # Diagnosa: apakah SR2_* kemungkinan 0?
+    # Diagnosa: pisahkan masalah kritis vs minor
     # --------------------------------------------------------
-    WANT_TYPES = {'GPS_RAW_INT', 'SYS_STATUS', 'BATTERY_STATUS',
-                  'VFR_HUD', 'RANGEFINDER', 'DISTANCE_SENSOR'}
-    missing = WANT_TYPES - set(cache.keys())
-    if missing:
+    rng_ok   = bool(cache.get('RANGEFINDER') or cache.get('DISTANCE_SENSOR'))
+    gps_ok   = bool(cache.get('GPS_RAW_INT'))
+    batt_ok  = bool(cache.get('BATTERY_STATUS') or cache.get('SYS_STATUS'))
+
+    if not rng_ok:
+        # Rangefinder tidak ada sama sekali — ini kritis
         print()
-        print("⚠️  DIAGNOSA: pesan berikut tidak diterima sama sekali:")
-        for t in sorted(missing):
-            print(f"   - {t}")
+        print("⚠️  DIAGNOSA — Rangefinder TIDAK terdeteksi. Kemungkinan:")
+        print("   a) SR2_EXTRA3 = 0  → set ke 4 via Mission Planner (Full Param List)")
+        print("   b) RNGFND1_TYPE bukan 20  → set RNGFND1_TYPE=20 (TF-Mini UART)")
+        print("   c) SERIAL4_PROTOCOL bukan 9  → set ke 9 (Rangefinder)")
+        print("   d) Kabel TF-Mini ke TELEM3 (SERIAL4) longgar/salah pin")
         print()
-        print("   Kemungkinan besar SR2_* (stream rate SERIAL2/TELEM2) = 0.")
-        print("   Lakukan langkah ini via Mission Planner (sambungkan via USB):")
-        print()
-        print("   Full Param List → cari 'SR2' → set:")
-        print("     SR2_EXT_STAT  = 4   (GPS_RAW_INT, SYS_STATUS, battery, waypoint)")
-        print("     SR2_EXTRA1    = 4   (ATTITUDE, AHRS2, PID_TUNING)")
+        print("   Full Param List → cari 'SR2' → set semua:")
+        print("     SR2_EXT_STAT  = 4   (GPS_RAW_INT, SYS_STATUS, battery)")
+        print("     SR2_EXTRA1    = 4   (ATTITUDE, AHRS2)")
         print("     SR2_EXTRA2    = 4   (VFR_HUD)")
-        print("     SR2_EXTRA3    = 4   (RANGEFINDER, DISTANCE_SENSOR, EKF) ← wajib TF-Mini")
-        print("     SR2_POSITION  = 4   (GLOBAL_POSITION_INT, LOCAL_POSITION_NED)")
-        print("     SR2_RAW_SENS  = 2   (RAW_IMU, SCALED_PRESSURE)")
+        print("     SR2_EXTRA3    = 4   (RANGEFINDER, DISTANCE_SENSOR, EKF) ← kunci TF-Mini")
+        print("     SR2_POSITION  = 4   (GLOBAL_POSITION_INT)")
+        print("     SR2_RAW_SENS  = 2   (RAW_IMU)")
         print("   → Klik Write Params → Disconnect → ulangi test ini")
+    else:
+        # Rangefinder OK — cek yang masih kurang
+        non_critical = []
+        if not gps_ok:
+            non_critical.append("GPS_RAW_INT → set SR2_EXT_STAT = 4")
+        if not batt_ok:
+            non_critical.append("Battery/SYS_STATUS → set SR2_EXT_STAT = 4")
+        if not cache.get('GLOBAL_POSITION_INT'):
+            non_critical.append("GLOBAL_POSITION_INT → set SR2_POSITION = 4")
+        if non_critical:
+            print()
+            print("ℹ️  Rangefinder OK. Telemetry berikut masih perlu di-enable di Mission Planner:")
+            for item in non_critical:
+                print(f"   - {item}")
+            print("   (Tidak kritis untuk flight, tapi diperlukan untuk full telemetry)")
 
     # --- Pre-arm warnings ---
     print()
