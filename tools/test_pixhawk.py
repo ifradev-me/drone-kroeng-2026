@@ -109,52 +109,78 @@ def main():
     print(f"    Type      : {hb.type}        (2=quadcopter)")
     print()
 
-    # --- Request data stream ---
-    conn.mav.request_data_stream_send(
-        conn.target_system, conn.target_component,
-        mavutil.mavlink.MAV_DATA_STREAM_ALL, 4, 1  # 4 Hz, start
-    )
-    # MAV_DATA_STREAM_EXTRA2 mengandung RANGEFINDER dan DISTANCE_SENSOR
-    conn.mav.request_data_stream_send(
-        conn.target_system, conn.target_component,
-        mavutil.mavlink.MAV_DATA_STREAM_EXTRA2, 4, 1
-    )
-    # Minta pesan RANGEFINDER (173) dan DISTANCE_SENSOR (132) secara spesifik jika MAVLink2 didukung
-    try:
-        conn.mav.command_long_send(
+    # --------------------------------------------------------
+    # Request semua data stream + SET_MESSAGE_INTERVAL spesifik
+    # --------------------------------------------------------
+    print("[*] Mengirim request stream telemetry ke Pixhawk (5 Hz)...")
+    for stream_id in [
+        mavutil.mavlink.MAV_DATA_STREAM_ALL,
+        mavutil.mavlink.MAV_DATA_STREAM_EXTENDED_STATUS,
+        mavutil.mavlink.MAV_DATA_STREAM_POSITION,
+        mavutil.mavlink.MAV_DATA_STREAM_EXTRA1,
+        mavutil.mavlink.MAV_DATA_STREAM_EXTRA2,
+        mavutil.mavlink.MAV_DATA_STREAM_EXTRA3,
+    ]:
+        conn.mav.request_data_stream_send(
             conn.target_system, conn.target_component,
-            mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
-            173, 200000, 0, 0, 0, 0, 0  # 200ms = 5 Hz
+            stream_id, 5, 1
         )
-        conn.mav.command_long_send(
-            conn.target_system, conn.target_component,
-            mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
-            132, 200000, 0, 0, 0, 0, 0  # 200ms = 5 Hz
-        )
-    except Exception:
-        pass
 
-    time.sleep(1)
+    # MAV_CMD_SET_MESSAGE_INTERVAL — explicit per-message request (MAVLink2)
+    # RANGEFINDER=173, DISTANCE_SENSOR=132, VFR_HUD=74, GPS_RAW_INT=24
+    for msg_id in [24, 33, 65, 74, 132, 147, 173]:
+        try:
+            conn.mav.command_long_send(
+                conn.target_system, conn.target_component,
+                mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                msg_id, 200000, 0, 0, 0, 0, 0  # 200ms = 5 Hz
+            )
+        except Exception:
+            pass
 
     # --------------------------------------------------------
-    # Baca beberapa pesan status
+    # PUMP: kumpulkan semua pesan selama PUMP_SECS detik
+    # Pendekatan ini lebih andal daripada recv_match sequential
+    # karena pesan bisa datang dalam urutan berbeda.
+    # --------------------------------------------------------
+    PUMP_SECS = 5
+    print(f"[*] Mengumpulkan telemetry selama {PUMP_SECS} detik...", flush=True)
+    cache = {}  # msg_type -> msg object
+    deadline = time.time() + PUMP_SECS
+    msg_count = 0
+    while time.time() < deadline:
+        msg = conn.recv_match(blocking=True, timeout=0.1)
+        if msg is None:
+            continue
+        t = msg.get_type()
+        if t == 'BAD_DATA':
+            continue
+        cache[t] = msg
+        msg_count += 1
+
+    received_types = sorted(cache.keys())
+    print(f"[*] {msg_count} pesan diterima, {len(received_types)} tipe unik: "
+          f"{received_types}")
+    print()
+
+    # --------------------------------------------------------
+    # Analisis isi cache
     # --------------------------------------------------------
     print("--- Status Drone ---")
 
-    def read_msg(msg_type, timeout=3.0):
-        return conn.recv_match(type=msg_type, blocking=True, timeout=timeout)
-
-    # Heartbeat ulang untuk mode & armed status
-    hb2 = read_msg('HEARTBEAT')
+    # Heartbeat untuk mode & armed status
+    hb2 = cache.get('HEARTBEAT')
     if hb2:
         armed = bool(hb2.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
         mode_raw = hb2.custom_mode
         print(f"  Armed      : {'YES ⚠️' if armed else 'No (safe)'}")
         print(f"  Mode raw   : {mode_raw}  "
               f"(0=Stabilize, 3=Auto, 4=Guided, 5=Loiter...)")
+    else:
+        print("  Armed/Mode : (tidak ada HEARTBEAT di cache)")
 
     # GPS
-    gps = read_msg('GPS_RAW_INT')
+    gps = cache.get('GPS_RAW_INT')
     if gps:
         fix_map = {0:"No GPS", 1:"No Fix", 2:"2D Fix", 3:"3D Fix",
                    4:"DGPS", 5:"RTK Float", 6:"RTK Fixed"}
@@ -162,44 +188,73 @@ def main():
         print(f"  Satellites : {gps.satellites_visible}")
         if gps.fix_type >= 3:
             print(f"  Lat/Lon    : {gps.lat/1e7:.6f}, {gps.lon/1e7:.6f}")
+    else:
+        print("  GPS        : tidak ada data  ← SR2_RAW_SENS=0?")
 
     # Battery
-    bat = read_msg('BATTERY_STATUS')
+    bat = cache.get('BATTERY_STATUS')
+    sys_stat = cache.get('SYS_STATUS')
     if bat:
         volt = bat.voltages[0] / 1000.0 if bat.voltages[0] != 65535 else None
         curr = bat.current_battery / 100.0 if bat.current_battery != -1 else None
         print(f"  Battery    : {f'{volt:.2f} V' if volt else 'N/A'}"
               f"  {f'  {curr:.1f} A' if curr else ''}")
+    elif sys_stat:
+        print(f"  Battery    : {sys_stat.voltage_battery/1000:.2f} V  "
+              f"/ {sys_stat.current_battery/100:.1f} A")
     else:
-        # Coba SYS_STATUS sebagai fallback
-        sys_stat = read_msg('SYS_STATUS')
-        if sys_stat:
-            print(f"  Battery    : {sys_stat.voltage_battery/1000:.2f} V  "
-                  f"/ {sys_stat.current_battery/100:.1f} A")
+        print("  Battery    : tidak ada data  ← SR2_EXTRA1 atau SR2_EXT_STAT=0?")
 
     # Altitude (baro)
-    vfr = read_msg('VFR_HUD')
+    vfr = cache.get('VFR_HUD')
     if vfr:
-        print(f"  Alt (baro) : {vfr.alt:.2f} m")
-
-    # Rangefinder (TF-Mini / RANGEFINDER / DISTANCE_SENSOR)
-    rng = read_msg('RANGEFINDER', timeout=1.5) or conn.messages.get('RANGEFINDER')
-    dist_sens = read_msg('DISTANCE_SENSOR', timeout=1.5) or conn.messages.get('DISTANCE_SENSOR')
-
-    if rng:
-        print(f"  Rangefinder: {rng.distance:.2f} m  ← TF-Mini OK ✓ (RANGEFINDER msg)")
-    elif dist_sens:
-        dist_m = dist_sens.current_distance / 100.0
-        print(f"  Rangefinder: {dist_m:.2f} m  ← TF-Mini OK ✓ (DISTANCE_SENSOR msg)")
+        print(f"  Alt (baro) : {vfr.alt:.2f} m  groundspeed {vfr.groundspeed:.1f} m/s")
     else:
-        print(f"  Rangefinder: TIDAK ADA DATA  (cek RNGFND1_TYPE, SR2_EXTRA2, atau Mission Planner masih connect)")
+        print("  Alt (baro) : tidak ada data  ← SR2_EXTRA1=0?")
+
+    # Rangefinder (TF-Mini)
+    rng   = cache.get('RANGEFINDER')
+    dsens = cache.get('DISTANCE_SENSOR')
+    if rng:
+        print(f"  Rangefinder: {rng.distance:.2f} m  ← TF-Mini OK ✓ (RANGEFINDER)")
+    elif dsens:
+        print(f"  Rangefinder: {dsens.current_distance/100:.2f} m"
+              f"  ← TF-Mini OK ✓ (DISTANCE_SENSOR)")
+    else:
+        print("  Rangefinder: tidak ada data  ← SR2_EXTRA2=0 atau RNGFND1_TYPE salah")
 
     # EKF Status
-    ekf = read_msg('EKF_STATUS_REPORT', timeout=2.0)
+    ekf = cache.get('EKF_STATUS_REPORT')
     if ekf:
         flags = ekf.flags
-        ekf_ok = bool(flags & 0x01F)  # position, velocity, etc.
+        ekf_ok = bool(flags & 0x01F)
         print(f"  EKF        : flags=0x{flags:04X}  {'OK' if ekf_ok else 'VARIANCE HIGH'}")
+    else:
+        print("  EKF        : tidak ada data")
+
+    # --------------------------------------------------------
+    # Diagnosa: apakah SR2_* kemungkinan 0?
+    # --------------------------------------------------------
+    WANT_TYPES = {'GPS_RAW_INT', 'SYS_STATUS', 'BATTERY_STATUS',
+                  'VFR_HUD', 'RANGEFINDER', 'DISTANCE_SENSOR'}
+    missing = WANT_TYPES - set(cache.keys())
+    if missing:
+        print()
+        print("⚠️  DIAGNOSA: pesan berikut tidak diterima sama sekali:")
+        for t in sorted(missing):
+            print(f"   - {t}")
+        print()
+        print("   Kemungkinan besar SR2_* (stream rate SERIAL2/TELEM2) = 0.")
+        print("   Lakukan langkah ini via Mission Planner (sambungkan via USB):")
+        print()
+        print("   Full Param List → cari 'SR2' → set:")
+        print("     SR2_EXT_STAT  = 2   (GPS, battery, armed status)")
+        print("     SR2_EXTRA1    = 4   (attitude, VFR_HUD)")
+        print("     SR2_EXTRA2    = 4   (RANGEFINDER, DISTANCE_SENSOR) ← wajib untuk TF-Mini")
+        print("     SR2_EXTRA3    = 2")
+        print("     SR2_POSITION  = 2   (GPS position)")
+        print("     SR2_RAW_SENS  = 2   (raw IMU)")
+        print("   → Klik Write Params → Disconnect → ulangi test ini")
 
     # --- Pre-arm warnings ---
     print()
@@ -209,32 +264,35 @@ def main():
         mavutil.mavlink.MAV_CMD_RUN_PREARM_CHECKS, 0,
         0, 0, 0, 0, 0, 0, 0
     )
-    time.sleep(0.5)
 
-    # Baca STATUSTEXT untuk warnings
-    warnings = []
+    # Baca STATUSTEXT selama 3 detik
+    prearm_msgs = []
     deadline = time.time() + 3.0
     while time.time() < deadline:
         msg = conn.recv_match(type='STATUSTEXT', blocking=True, timeout=0.3)
         if msg:
             text = msg.text.strip()
             if text:
-                warnings.append(text)
+                prearm_msgs.append(text)
 
-    if warnings:
-        for w in warnings:
+    if prearm_msgs:
+        for w in prearm_msgs:
             sev = "⚠️ " if "PreArm" in w or "error" in w.lower() else "ℹ️ "
             print(f"  {sev} {w}")
     else:
-        print("  Tidak ada STATUSTEXT — cek via Mission Planner untuk pre-arm errors")
+        print("  Tidak ada STATUSTEXT — normal jika SR2_* = 0 (Pixhawk tidak tahu harus kirim ke mana).")
+        print("  Set SR2_* params dulu, lalu ulangi test.")
 
     print()
     print("[+] Test Pixhawk selesai.")
     print()
     print("Langkah selanjutnya:")
-    print("  → Buka Mission Planner, connect, pergi ke INITIAL SETUP → Mandatory Hardware")
-    print("  → Lakukan: Accel Calibration, Compass Calibration, Radio Calibration")
-    print("  → Set parameter SERIAL2, SERIAL4, RNGFND1_* (lihat panduan sensor)")
+    print("  1. Sambungkan Pixhawk ke laptop via USB (bukan Jetson)")
+    print("  2. Mission Planner → Connect → Full Param List → set SR2_* (lihat diagnosa di atas)")
+    print("  3. Jika SR2_EXTRA2 sudah > 0 tapi rangefinder masih kosong:")
+    print("     - Cek kabel TF-Mini ke TELEM3 (SERIAL4)")
+    print("     - Cek RNGFND1_TYPE=20, SERIAL4_PROTOCOL=9, SERIAL4_BAUD=115")
+    print("  4. Jalankan ulang: python3 tools/test_pixhawk.py /dev/ttyTHS1")
 
 
 if __name__ == "__main__":
