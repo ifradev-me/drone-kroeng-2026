@@ -66,7 +66,7 @@ ALIGN_INVERT_FORWARD = False  # ey<0 (marker toward top) -> +vx (move forward)
 # Shared by ALL bottom-cam centering missions (align/drop/land): ALIGN_TOLERANCE,
 # ALIGN_SETTLE_FRAMES, ALIGN_TIMEOUT_S, ALIGN_INVERT_*, ALIGN_DO_TAKEOFF.
 ALIGN_DO_TAKEOFF = True
-ALIGN_DEBUG_PREVIEW = True    # show cv2 live window while testing (set False on Jetson or when running via SSH)
+ALIGN_DEBUG_PREVIEW = False    # show cv2 live window while testing (set False on Jetson or when running via SSH)
 
 # --- Gate approach (gate_approach mission, front cam) -----------------------
 GATE_APPROACH_SPEED_MS = 0.4   # steady forward speed while approaching (m/s)
