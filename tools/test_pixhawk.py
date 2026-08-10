@@ -189,7 +189,7 @@ def main():
         if gps.fix_type >= 3:
             print(f"  Lat/Lon    : {gps.lat/1e7:.6f}, {gps.lon/1e7:.6f}")
     else:
-        print("  GPS        : tidak ada data  ← SR2_RAW_SENS=0?")
+        print("  GPS        : tidak ada data  ← SR2_EXT_STAT=0?")
 
     # Battery
     bat = cache.get('BATTERY_STATUS')
@@ -203,14 +203,14 @@ def main():
         print(f"  Battery    : {sys_stat.voltage_battery/1000:.2f} V  "
               f"/ {sys_stat.current_battery/100:.1f} A")
     else:
-        print("  Battery    : tidak ada data  ← SR2_EXTRA1 atau SR2_EXT_STAT=0?")
+        print("  Battery    : tidak ada data  ← SR2_EXT_STAT=0?")
 
     # Altitude (baro)
     vfr = cache.get('VFR_HUD')
     if vfr:
         print(f"  Alt (baro) : {vfr.alt:.2f} m  groundspeed {vfr.groundspeed:.1f} m/s")
     else:
-        print("  Alt (baro) : tidak ada data  ← SR2_EXTRA1=0?")
+        print("  Alt (baro) : tidak ada data  ← SR2_EXTRA2=0?")
 
     # Rangefinder (TF-Mini)
     rng   = cache.get('RANGEFINDER')
@@ -221,7 +221,7 @@ def main():
         print(f"  Rangefinder: {dsens.current_distance/100:.2f} m"
               f"  ← TF-Mini OK ✓ (DISTANCE_SENSOR)")
     else:
-        print("  Rangefinder: tidak ada data  ← SR2_EXTRA2=0 atau RNGFND1_TYPE salah")
+        print("  Rangefinder: tidak ada data  ← SR2_EXTRA3=0 atau RNGFND1_TYPE salah")
 
     # EKF Status
     ekf = cache.get('EKF_STATUS_REPORT')
@@ -248,12 +248,12 @@ def main():
         print("   Lakukan langkah ini via Mission Planner (sambungkan via USB):")
         print()
         print("   Full Param List → cari 'SR2' → set:")
-        print("     SR2_EXT_STAT  = 2   (GPS, battery, armed status)")
-        print("     SR2_EXTRA1    = 4   (attitude, VFR_HUD)")
-        print("     SR2_EXTRA2    = 4   (RANGEFINDER, DISTANCE_SENSOR) ← wajib untuk TF-Mini")
-        print("     SR2_EXTRA3    = 2")
-        print("     SR2_POSITION  = 2   (GPS position)")
-        print("     SR2_RAW_SENS  = 2   (raw IMU)")
+        print("     SR2_EXT_STAT  = 4   (GPS_RAW_INT, SYS_STATUS, battery, waypoint)")
+        print("     SR2_EXTRA1    = 4   (ATTITUDE, AHRS2, PID_TUNING)")
+        print("     SR2_EXTRA2    = 4   (VFR_HUD)")
+        print("     SR2_EXTRA3    = 4   (RANGEFINDER, DISTANCE_SENSOR, EKF) ← wajib TF-Mini")
+        print("     SR2_POSITION  = 4   (GLOBAL_POSITION_INT, LOCAL_POSITION_NED)")
+        print("     SR2_RAW_SENS  = 2   (RAW_IMU, SCALED_PRESSURE)")
         print("   → Klik Write Params → Disconnect → ulangi test ini")
 
     # --- Pre-arm warnings ---
@@ -289,7 +289,7 @@ def main():
     print("Langkah selanjutnya:")
     print("  1. Sambungkan Pixhawk ke laptop via USB (bukan Jetson)")
     print("  2. Mission Planner → Connect → Full Param List → set SR2_* (lihat diagnosa di atas)")
-    print("  3. Jika SR2_EXTRA2 sudah > 0 tapi rangefinder masih kosong:")
+    print("  3. Jika SR2_EXTRA3 sudah > 0 tapi rangefinder masih kosong:")
     print("     - Cek kabel TF-Mini ke TELEM3 (SERIAL4)")
     print("     - Cek RNGFND1_TYPE=20, SERIAL4_PROTOCOL=9, SERIAL4_BAUD=115")
     print("  4. Jalankan ulang: python3 tools/test_pixhawk.py /dev/ttyTHS1")

@@ -73,6 +73,12 @@ print("Heartbeat dari system %u component %u" % (
 | `RNGFND1_ORIENT` | `25` | Downward facing |
 | `RNGFND1_GNDCLEAR` | `10` | Jarak ke tanah saat landing (cm) |
 | `EK3_SRC1_POSZ` | `2` | Gunakan rangefinder untuk altitude source |
+| `SR2_EXT_STAT` | `4` | Stream GPS_RAW_INT, SYS_STATUS, battery ke TELEM2 (Jetson) |
+| `SR2_EXTRA1` | `4` | Stream ATTITUDE, AHRS2 ke TELEM2 |
+| `SR2_EXTRA2` | `4` | Stream VFR_HUD ke TELEM2 |
+| `SR2_EXTRA3` | `4` | Stream **RANGEFINDER, DISTANCE_SENSOR**, EKF_STATUS ke TELEM2 ← **wajib TF-Mini** |
+| `SR2_POSITION` | `4` | Stream GLOBAL_POSITION_INT, LOCAL_POSITION_NED ke TELEM2 |
+| `SR2_RAW_SENS` | `2` | Stream RAW_IMU, SCALED_PRESSURE ke TELEM2 |
 
 ---
 
