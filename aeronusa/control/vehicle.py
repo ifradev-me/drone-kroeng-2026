@@ -147,17 +147,22 @@ class Vehicle(object):
         mode_id = mapping[mode_name]
         deadline = time.time() + timeout
         last_send = 0
+        last_status = None
         while time.time() < deadline:
             now = time.time()
             if now - last_send > 1.0:
                 self.master.set_mode(mode_id)
                 last_send = now
             self.pump()
+            st = self.get_message("STATUSTEXT")
+            if st is not None:
+                last_status = st.text.strip()
             hb = self.get_message("HEARTBEAT")
             if hb is not None and hb.custom_mode == mode_id:
                 return True
             time.sleep(0.05)
-        raise IOError("failed to enter mode %s within %ss" % (mode_name, timeout))
+        reason = (" (Pixhawk text: %s)" % last_status) if last_status else ""
+        raise IOError("failed to enter mode %s within %ss%s" % (mode_name, timeout, reason))
 
     def arm(self, timeout=15):
         """Arm the motors. Raises if pre-arm checks block it past the timeout."""
