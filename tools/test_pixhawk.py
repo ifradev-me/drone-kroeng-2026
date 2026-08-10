@@ -114,6 +114,26 @@ def main():
         conn.target_system, conn.target_component,
         mavutil.mavlink.MAV_DATA_STREAM_ALL, 4, 1  # 4 Hz, start
     )
+    # MAV_DATA_STREAM_EXTRA2 mengandung RANGEFINDER dan DISTANCE_SENSOR
+    conn.mav.request_data_stream_send(
+        conn.target_system, conn.target_component,
+        mavutil.mavlink.MAV_DATA_STREAM_EXTRA2, 4, 1
+    )
+    # Minta pesan RANGEFINDER (173) dan DISTANCE_SENSOR (132) secara spesifik jika MAVLink2 didukung
+    try:
+        conn.mav.command_long_send(
+            conn.target_system, conn.target_component,
+            mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+            173, 200000, 0, 0, 0, 0, 0  # 200ms = 5 Hz
+        )
+        conn.mav.command_long_send(
+            conn.target_system, conn.target_component,
+            mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+            132, 200000, 0, 0, 0, 0, 0  # 200ms = 5 Hz
+        )
+    except Exception:
+        pass
+
     time.sleep(1)
 
     # --------------------------------------------------------
@@ -162,12 +182,17 @@ def main():
     if vfr:
         print(f"  Alt (baro) : {vfr.alt:.2f} m")
 
-    # Rangefinder (TF-Mini)
-    rng = read_msg('RANGEFINDER', timeout=2.0)
+    # Rangefinder (TF-Mini / RANGEFINDER / DISTANCE_SENSOR)
+    rng = read_msg('RANGEFINDER', timeout=1.5) or conn.messages.get('RANGEFINDER')
+    dist_sens = read_msg('DISTANCE_SENSOR', timeout=1.5) or conn.messages.get('DISTANCE_SENSOR')
+
     if rng:
-        print(f"  Rangefinder: {rng.distance:.2f} m  ← TF-Mini OK ✓")
+        print(f"  Rangefinder: {rng.distance:.2f} m  ← TF-Mini OK ✓ (RANGEFINDER msg)")
+    elif dist_sens:
+        dist_m = dist_sens.current_distance / 100.0
+        print(f"  Rangefinder: {dist_m:.2f} m  ← TF-Mini OK ✓ (DISTANCE_SENSOR msg)")
     else:
-        print(f"  Rangefinder: TIDAK ADA DATA  (cek RNGFND1_TYPE, kabel TF-Mini)")
+        print(f"  Rangefinder: TIDAK ADA DATA  (cek RNGFND1_TYPE, SR2_EXTRA2, atau Mission Planner masih connect)")
 
     # EKF Status
     ekf = read_msg('EKF_STATUS_REPORT', timeout=2.0)

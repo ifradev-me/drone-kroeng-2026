@@ -88,13 +88,16 @@ class Vehicle(object):
     def get_rangefinder(self):
         """Down rangefinder distance in meters (TF-Mini via the FC), or None.
 
-        ArduPilot emits RANGEFINDER when a rangefinder is configured. More
-        accurate than relative_alt near the ground - prefer it for landing.
+        ArduPilot emits RANGEFINDER or DISTANCE_SENSOR when a rangefinder is configured.
+        More accurate than relative_alt near the ground - prefer it for landing.
         """
         msg = self._messages.get("RANGEFINDER")
-        if msg is None:
-            return None
-        return msg.distance
+        if msg is not None:
+            return msg.distance
+        msg_ds = self._messages.get("DISTANCE_SENSOR")
+        if msg_ds is not None:
+            return msg_ds.current_distance / 100.0
+        return None
 
     def is_armed(self):
         return bool(self.master.motors_armed())
