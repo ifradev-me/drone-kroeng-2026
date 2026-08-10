@@ -86,7 +86,10 @@ class Vehicle(object):
         Call once per loop iteration before reading the getters below.
         """
         while True:
-            msg = self.master.recv_match(blocking=False)
+            try:
+                msg = self.master.recv_match(blocking=False)
+            except Exception:
+                continue
             if msg is None:
                 break
             msg_type = msg.get_type()

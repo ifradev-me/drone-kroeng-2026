@@ -149,7 +149,10 @@ def main():
     deadline = time.time() + PUMP_SECS
     msg_count = 0
     while time.time() < deadline:
-        msg = conn.recv_match(blocking=True, timeout=0.1)
+        try:
+            msg = conn.recv_match(blocking=True, timeout=0.1)
+        except Exception:
+            continue
         if msg is None:
             continue
         t = msg.get_type()
