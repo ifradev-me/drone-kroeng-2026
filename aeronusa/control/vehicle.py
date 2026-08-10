@@ -145,38 +145,53 @@ class Vehicle(object):
             raise ValueError("mode %r not available; have %s"
                              % (mode_name, sorted(mapping)))
         mode_id = mapping[mode_name]
-        self.master.set_mode(mode_id)
         deadline = time.time() + timeout
+        last_send = 0
         while time.time() < deadline:
-            hb = self.master.recv_match(type="HEARTBEAT", blocking=True,
-                                        timeout=1)
+            now = time.time()
+            if now - last_send > 1.0:
+                self.master.set_mode(mode_id)
+                last_send = now
+            self.pump()
+            hb = self.get_message("HEARTBEAT")
             if hb is not None and hb.custom_mode == mode_id:
                 return True
+            time.sleep(0.05)
         raise IOError("failed to enter mode %s within %ss" % (mode_name, timeout))
 
     def arm(self, timeout=15):
         """Arm the motors. Raises if pre-arm checks block it past the timeout."""
-        self.master.mav.command_long_send(
-            self.target_system, self.target_component,
-            mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
-            1, 0, 0, 0, 0, 0, 0)
         deadline = time.time() + timeout
+        last_send = 0
         while time.time() < deadline:
-            self.master.recv_match(type="HEARTBEAT", blocking=True, timeout=1)
-            if self.master.motors_armed():
+            now = time.time()
+            if now - last_send > 1.0:
+                self.master.mav.command_long_send(
+                    self.target_system, self.target_component,
+                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
+                    1, 0, 0, 0, 0, 0, 0)
+                last_send = now
+            self.pump()
+            if self.is_armed():
                 return True
+            time.sleep(0.05)
         raise IOError("arming timed out (check pre-arm: GPS/EKF/level/safety)")
 
     def disarm(self, timeout=15):
-        self.master.mav.command_long_send(
-            self.target_system, self.target_component,
-            mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
-            0, 0, 0, 0, 0, 0, 0)
         deadline = time.time() + timeout
+        last_send = 0
         while time.time() < deadline:
-            self.master.recv_match(type="HEARTBEAT", blocking=True, timeout=1)
-            if not self.master.motors_armed():
+            now = time.time()
+            if now - last_send > 1.0:
+                self.master.mav.command_long_send(
+                    self.target_system, self.target_component,
+                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
+                    0, 0, 0, 0, 0, 0, 0)
+                last_send = now
+            self.pump()
+            if not self.is_armed():
                 return True
+            time.sleep(0.05)
         raise IOError("disarm timed out")
 
     def takeoff(self, altitude_m):
