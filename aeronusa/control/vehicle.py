@@ -168,6 +168,7 @@ class Vehicle(object):
         """Arm the motors. Raises if pre-arm checks block it past the timeout."""
         deadline = time.time() + timeout
         last_send = 0
+        last_status = None
         while time.time() < deadline:
             now = time.time()
             if now - last_send > 1.0:
@@ -177,14 +178,19 @@ class Vehicle(object):
                     1, 0, 0, 0, 0, 0, 0)
                 last_send = now
             self.pump()
+            st = self.get_message("STATUSTEXT")
+            if st is not None:
+                last_status = st.text.strip()
             if self.is_armed():
                 return True
             time.sleep(0.05)
-        raise IOError("arming timed out (check pre-arm: GPS/EKF/level/safety)")
+        reason = (" (Pixhawk text: %s)" % last_status) if last_status else ""
+        raise IOError("arming timed out (check pre-arm: GPS/EKF/level/safety)%s" % reason)
 
     def disarm(self, timeout=15):
         deadline = time.time() + timeout
         last_send = 0
+        last_status = None
         while time.time() < deadline:
             now = time.time()
             if now - last_send > 1.0:
@@ -194,10 +200,14 @@ class Vehicle(object):
                     0, 0, 0, 0, 0, 0, 0)
                 last_send = now
             self.pump()
+            st = self.get_message("STATUSTEXT")
+            if st is not None:
+                last_status = st.text.strip()
             if not self.is_armed():
                 return True
             time.sleep(0.05)
-        raise IOError("disarm timed out")
+        reason = (" (Pixhawk text: %s)" % last_status) if last_status else ""
+        raise IOError("disarm timed out%s" % reason)
 
     def takeoff(self, altitude_m):
         """GUIDED takeoff. Vehicle must already be in GUIDED and armed."""
