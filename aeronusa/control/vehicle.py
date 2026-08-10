@@ -172,10 +172,7 @@ class Vehicle(object):
         while time.time() < deadline:
             now = time.time()
             if now - last_send > 1.0:
-                self.master.mav.command_long_send(
-                    self.target_system, self.target_component,
-                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
-                    1, 0, 0, 0, 0, 0, 0)
+                self.master.motors_arm()
                 last_send = now
             self.pump()
             st = self.get_message("STATUSTEXT")
@@ -194,10 +191,7 @@ class Vehicle(object):
         while time.time() < deadline:
             now = time.time()
             if now - last_send > 1.0:
-                self.master.mav.command_long_send(
-                    self.target_system, self.target_component,
-                    mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0,
-                    0, 0, 0, 0, 0, 0, 0)
+                self.master.motors_disarm()
                 last_send = now
             self.pump()
             st = self.get_message("STATUSTEXT")
